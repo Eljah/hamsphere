@@ -215,3 +215,88 @@ details p{margin-bottom:0}
  .doorNumber{display:flex;gap:5px;font-size:12px}
  .doorNumber svg{width:14px!important;height:14px!important}
 }
+
+/* WebXR launch is a native modal, keeping keyboard focus away from the game. */
+#vrButton,#vrExit{white-space:nowrap;padding:0 16px;gap:8px;width:auto;font-size:15px;font-weight:930}
+#vrButton b{font-weight:inherit}
+#vrButton,#vrEnter{background:var(--gold);color:#422713;box-shadow:inset 0 -2px 0 #c48a40,0 4px 10px #34100827}
+#vrButton svg,#vrEnter svg{width:26px;height:26px}
+#bookButton{background:#1e2025ce;color:var(--cream);box-shadow:0 3px 8px #21080025}
+#bookButton svg,#bookButton kbd{color:var(--gold);border-color:#ffce647a}
+body:is([data-xr=checking],[data-xr=unsupported]) #vrButton b{display:none}
+body:is([data-xr=checking],[data-xr=unsupported]) #vrButton{background:#1e2025ce;color:var(--cream);box-shadow:0 3px 8px #21080025}
+body:is([data-xr=checking],[data-xr=unsupported]) #vrButton svg{color:var(--gold)}
+#vrExit{position:fixed;right:var(--pad);top:var(--pad);z-index:20;height:48px;display:flex;align-items:center}
+#vrDialog{
+ --sheet:#fff6df;
+ position:fixed;inset:0 clamp(30px,7vw,130px) 0 auto;margin:auto 0;
+ width:min(425px,94vw);max-width:calc(100vw - 20px);max-height:calc(100dvh - 24px);
+ overflow:auto;padding:27px 30px 20px;border:1px solid #fffcf3;border-radius:30px;color:var(--brown);
+ background:linear-gradient(135deg,#fffaf0,transparent 59%),var(--sheet);
+ box-shadow:0 6px 0 #bc8657,0 24px 88px #2411018f;
+}
+#vrDialog::backdrop{background:linear-gradient(90deg,#25140808,#2514080d 33%,#25140893 100%)}
+body:has(#vrDialog[open]) #hud :is(nav,#controls,#mobile,#notice,.place,#wind){display:none}
+body:has(#vrDialog[open]) .brand{visibility:hidden}
+.vrHead,.vrLinks,.vrLinks .apk,#vrTips p,#vrEnter{display:flex;align-items:center}
+.vrHead{gap:14px}
+.vrMascot{flex:none;width:76px;position:relative;transform:rotate(-9deg)}
+.vrMascot img,.vrMascot svg{width:100%;height:auto;display:block}
+.vrMascot img{background:#6eb2ae;border-radius:50%;box-shadow:0 2px 0 #96572e4f}
+.vrMascot svg{position:absolute;inset:0}
+#vrEyebrow{font-size:12px;text-transform:uppercase;font-weight:1000;letter-spacing:1.35px;color:var(--green)}
+#vrTitle{font-size:32px;margin:3px 0 0;font-weight:1000;letter-spacing:-1.25px}
+#vrMessage{margin:17px 0 0;font-size:16px;line-height:1.4;font-weight:750;overflow-wrap:anywhere}
+#vrMessage:empty{display:none}
+[data-xr=error] #vrMessage{color:#9d3919}
+#vrTips{padding-top:15px;margin-top:17px;border-top:1px dashed #87583e51}
+#vrTips p{gap:14px;text-align:left;color:#644331;line-height:1.35;font-size:16px;margin:0;font-weight:735}
+#vrTips p+p{margin-top:13px}
+#vrTips strong{color:var(--brown);font-weight:945}
+#vrTips svg{color:var(--green);width:23px;height:23px}
+#vrEnter{justify-content:center;gap:10px;min-height:57px;font-size:21px;width:100%;border:1px solid #e8a139;margin-top:24px}
+#vrEnter:focus-visible{outline-color:var(--green)}
+#vrEnter:disabled,#vrScreen:disabled{opacity:.67;cursor:progress}
+.vrLinks{justify-content:space-between;margin:12px -4px -4px}
+.vrLinks button,.vrLinks .apk{gap:6px;line-height:1.2;color:#704928;font-weight:900;font-size:14px;padding:9px 4px;height:auto;min-height:40px}
+.vrLinks svg{width:17px;height:17px;color:inherit}
+.vrLinks button:hover,.vrLinks .apk:hover{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:925px){
+ #vrDialog{inset:0 16px 0 auto;width:min(385px,94vw);padding:21px 23px 15px}
+ #bookButton kbd{display:none}
+ #vrButton{font-size:14px;padding:0 11px}
+ .vrMascot{width:65px}
+ #vrTitle{font-size:29px}
+}
+@media(max-width:730px){
+ #vrDialog{inset:0;margin:auto}
+ #vrDialog::backdrop{background:#2514085e}
+ nav .apk{display:none}
+ #vrButton{font-size:13px;gap:5px;padding:0 10px}
+ #vrButton svg{width:22px;height:22px}
+}
+@media(max-width:510px){
+ #vrButton b{display:none}
+ #vrButton{padding:0 9px}
+}
+@media(max-width:380px){
+ #vrButton{gap:4px;padding:0 7px}
+ #vrDialog{padding:19px 16px 12px}
+ #vrTips p,#vrMessage{font-size:15px}
+ .vrLinks button,.vrLinks .apk{font-size:13px}
+ #vrTitle{font-size:25px}
+ #vrEyebrow{font-size:10px}
+ .vrMascot{width:56px}
+ .vrHead{gap:10px}
+}
+@media(max-height:475px){
+ #vrDialog{padding:14px 20px 10px;border-radius:21px}
+ #vrTips{margin-top:9px;padding-top:10px}
+ #vrTips p,#vrMessage{font-size:14px}
+ #vrTips p+p{margin-top:6px}
+ .vrMascot{width:47px}
+ #vrTitle{font-size:23px;margin-top:2px}
+ #vrEyebrow{font-size:10px}
+ #vrEnter{margin-top:12px;font-size:17px;min-height:43px;padding:6px}
+ .vrLinks{margin-top:1px}
+}

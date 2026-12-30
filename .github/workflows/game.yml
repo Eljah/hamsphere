@@ -26,6 +26,9 @@ jobs:
           test -s web/target/site/index.html
           test -s web/target/site/ham/ham.nocache.js
           test -s web/target/site/assets/assets.txt
+          test -s web/target/site/xr.js
+          grep -Fq 'src="xr.js' web/target/site/index.html
+          node --check web/target/site/xr.js
           cd web/target/site
           zip -qr "$RUNNER_TEMP/HamSphere-web.zip" .
       - uses: actions/upload-artifact@v4
@@ -70,7 +73,7 @@ jobs:
           sha256sum HamSphere.apk HamSphere-web.zip > SHA256SUMS
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
             --title "HamSphere · ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" \
-            --notes "Meta Quest ARM64 / OpenXR. Тестовая подпись, для установки поверх другой сборки может понадобиться переустановка. Веб-архив запускается через HTTP." \
+            --notes "[Играть в WebXR](https://eljah.github.io/hamsphere/) прямо в браузере шлема. Отдельный APK для Meta Quest ARM64 / OpenXR имеет тестовую подпись, для установки поверх другой сборки может понадобиться переустановка. Для WebXR используйте HTTPS или localhost." \
             HamSphere.apk HamSphere-web.zip SHA256SUMS
   pages:
     needs: release
@@ -92,6 +95,7 @@ jobs:
         run: |
           unzip -oq HamSphere-web.zip -d site
           test -s site/index.html
+          test -s site/xr.js
           test -s site/ham/ham.nocache.js
           cp -a site/. public/
           cd public

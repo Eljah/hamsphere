@@ -195,4 +195,21 @@ public class WindmillTest {
         assertEquals(0,wind.progress(),0);
         assertEquals(0,wind.weight(),0);
     }
+    @Test public void turnHeadAndReturnToSamePoseBeforeTwoHandJump(){
+        int launches=0;
+        // Two nearly identical starting points surround a glance to the side.
+        // The glance broadens the projected bounding box of the older sample.
+        for(int i=-5;i<=20;i++){
+            double phase=PI/2+TAU*max(0,i)/20;
+            double yaw=i==-1?-.45:0;
+            head[4]=(float)sin(yaw/2);head[6]=(float)cos(yaw/2);
+            for(float[] p:new float[][]{left,right}){
+                p[0]=(float)((p==left?-1:1)*(.22-.145*cos(phase)+(i==20?.0005:0)));
+                p[1]=(float)(1.24+.145*sin(phase));p[2]=-.47f;
+            }
+            wind.tick(.04f);
+            if(wind.tracked(head,left,right))launches++;
+        }
+        assertEquals(1,launches);
+    }
 }

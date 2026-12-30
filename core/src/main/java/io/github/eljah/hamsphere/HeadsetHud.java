@@ -30,6 +30,11 @@ public final class HeadsetHud implements Disposable {
     private final NinePatch card;
     private final StringBuilder buffer = new StringBuilder(96);
     private float fx,fy,cx,cy,eyeOffset;
+    private boolean webSession,missingHands;
+    void browserTracking(boolean missing){
+        webSession=true;
+        missingHands=missing;
+    }
 
     public HeadsetHud() {
         Texture tex=font.getRegion().getTexture();
@@ -168,6 +173,7 @@ public final class HeadsetHud implements Disposable {
         text(buffer,0,-288,24,493,done?MINT:GOLD);
         text(stats(s),0,-320,23,487,s.alert>.6f?DANGER:MILK);
         String line=s.messageTime>0?s.message:s.nearby;
+        if(missingHands)line="Для прыжка держи оба контроллера перед собой";
         if(line==null||line.isEmpty())line=s.strokes<5?"Курки по очереди    ·    A   Журнал":
             "A   Журнал    ·    По кругу обеими руками для прыжка";
         text(line,0,-351,22,501,LIGHT);
@@ -213,8 +219,9 @@ public final class HeadsetHud implements Disposable {
         text("Жёлтая лапка отмечает твоё место",-242,-147,20,448,GOLD);
         text("Прыжок    ·    Обеими руками одновременно опиши по кругу за 3 секунды",0,-203,23,941,MILK);
         text("Курки по очереди    ·    Стик для поворота    ·    Сожми рукоятку для торможения",0,-243,22,951,LIGHT);
-        text(s.rolling?"A   Закрыть      ·      B   Ко входу      ·      X   Выключить вращение":
-            "A   Закрыть      ·      B   Ко входу      ·      X   Включить вращение",0,-295,24,941,GOLD);
+        String controls=s.rolling?"A   Закрыть   ·   B   Ко входу   ·   X   Выключить вращение":
+            "A   Закрыть   ·   B   Ко входу   ·   X   Включить вращение";
+        text(webSession?controls+"   ·   Y   Выйти из VR":controls,0,-295,24,941,GOLD);
     }
 
     private void victory(Quest s) {

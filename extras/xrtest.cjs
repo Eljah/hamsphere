@@ -1,0 +1,286 @@
+'use strict';
+/*
+ * WebXR smoke test for the actual GWT app. Only the headset and its two
+ * tracked controllers are virtual. The app's own canvas renderer, programs,
+ * shared simulation, postprocessing and HUD all run normally in Chromium.
+ * From the project root after Maven packaging, with Playwright installed.
+ *   python3 -m http.server 8598 -d web/target/site &
+ *   node extras/xrtest.cjs http://127.0.0.1:8598/
+ */
+const {chromium}=require('playwright');
+const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict');
+const url=process.argv[2]||'http://127.0.0.1:8598/';
+const outdir=process.env.XR_OUT||fs.mkdtempSync(path.join(require('node:os').tmpdir(),'hamsphere-xr-'));
+fs.mkdirSync(outdir,{recursive:true});
+const save=(name,encoded)=>fs.writeFileSync(path.join(outdir,name+'.png'),Buffer.from(encoded.split(',')[1],'base64'));
+
+function installXR(){
+  const probe=window.probe={tries:[],sessions:[],states:[],errors:[],frames:0,poses:[],reads:0,compatible:0,block:true};
+  window.addEventListener('unhandledrejection',evt=>probe.errors.push(String(evt.reason)));
+  window.addEventListener('error',evt=>probe.errors.push(String(evt.message)));
+  const set=(object,key,value)=>Object.defineProperty(object,key,{value,writable:true,configurable:true});
+  // Record physical viewport used at draw time. A viewport call on its own
+  // is insufficient if the Java renderer subsequently resets it to zero.
+  for(const cl of [window.WebGLRenderingContext,window.WebGL2RenderingContext]){
+    if(!cl) continue;
+    const proto=cl.prototype;
+    set(proto,'makeXRCompatible',async function(){probe.compatible++;});
+    for(const name of ['drawArrays','drawElements']){
+      const orig=proto[name];
+      set(proto,name,function(...args){
+        if(probe.drawing){
+          if(this.getParameter(this.FRAMEBUFFER_BINDING)===probe.session.renderState.baseLayer.framebuffer){
+            let vp=[...this.getParameter(this.VIEWPORT)].join(',');
+            probe.drawing[vp]=(probe.drawing[vp]||0)+1;
+            probe.last[vp]=args[1];
+          }else probe.otherTargets++;
+        }
+        return orig.apply(this,args);
+      });
+    }
+  }
+  // Real offscreen colour+depth attachments, deliberately padded on all sides.
+  class XRWebGLLayer {
+    constructor(session,gl,init={}){
+      if(!gl?.canvas) throw Error('Missing original GL context');
+      this.framebufferWidth=468;this.framebufferHeight=216;
+      this.session=session;this.gl=gl;this.antialias=false;
+      this.vps={left:{x:6,y:8,width:220,height:196},right:{x:239,y:10,width:220,height:196}};
+      this.framebuffer=gl.createFramebuffer();
+      const [oldF,oldT,oldR]=[gl.FRAMEBUFFER_BINDING,gl.TEXTURE_BINDING_2D,gl.RENDERBUFFER_BINDING].map(p=>gl.getParameter(p));
+      gl.bindFramebuffer(gl.FRAMEBUFFER,this.framebuffer);
+      this.tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,this.tex);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,468,216,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,this.tex,0);
+      this.depth=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,this.depth);
+      gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,468,216);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,this.depth);
+      if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('incomplete test FBO');
+      gl.bindTexture(gl.TEXTURE_2D,oldT);gl.bindRenderbuffer(gl.RENDERBUFFER,oldR);gl.bindFramebuffer(gl.FRAMEBUFFER,oldF);
+    }
+    getViewport(view){return this.vps[view.eye]}
+    static getNativeFramebufferScaleFactor(){return 1}
+    read(){
+      const gl=this.gl,all=new Uint8Array(468*216*4),old=gl.getParameter(gl.FRAMEBUFFER_BINDING);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,this.framebuffer);
+      gl.readPixels(0,0,468,216,gl.RGBA,gl.UNSIGNED_BYTE,all);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,old);
+      const pixels=(v)=>{let b=[];for(let y=0;y<v.height;y++)for(let x=0;x<v.width;x++){
+        let i=4*((y+v.y)*468+v.x+x);b.push(all[i],all[i+1],all[i+2]);
+      }return b};
+      const left=pixels(this.vps.left),right=pixels(this.vps.right);
+      const avg=b=>b.reduce((a,b)=>a+b,0)/b.length;
+      const spread=b=>{let m=avg(b);return Math.sqrt(avg(b.map(v=>(v-m)**2)))};
+      const diff=avg(left.map((v,i)=>Math.abs(v-right[i])));
+      const count=b=>{let s=new Set();for(let i=0;i<b.length;i+=3)s.add((b[i]<<16)+(b[i+1]<<8)+b[i+2]);return s.size};
+      const canvas=document.createElement('canvas');canvas.width=468;canvas.height=216;
+      const ctx=canvas.getContext('2d'),im=ctx.createImageData(468,216);
+      for(let i=0;i<216;i++)im.data.set(all.subarray(i*468*4,(i+1)*468*4),(215-i)*468*4);
+      ctx.putImageData(im,0,0);
+      return {distinct:[count(left),count(right)],sd:[spread(left),spread(right)],diff,image:canvas.toDataURL(),err:gl.getError()};
+    }
+  }
+  const pose=(x,y,z,yaw=0)=>({
+    position:{x,y,z,w:1},orientation:{x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)},
+    matrix:new Float32Array([Math.cos(yaw),0,-Math.sin(yaw),0,0,1,0,0,Math.sin(yaw),0,Math.cos(yaw),0,x,y,z,1])
+  });
+  function makePad(name){
+    return {
+      handedness:name,profiles:['oculus-touch-v3','generic-trigger-squeeze-thumbstick'],
+      gripSpace:{name},targetRaySpace:{name},targetRayMode:'tracked-pointer',
+      gamepad:{id:'',index:-1,mapping:'xr-standard',connected:true,axes:[0,0,0,0],
+        buttons:Array.from({length:7},()=>({pressed:false,value:0,touched:false}))}
+    };
+  }
+  class XRSession extends EventTarget{
+    constructor(){
+      super();this.inputSources=[makePad('right'),makePad('left')];
+      this.visibilityState='visible';this.renderState={depthNear:.1,depthFar:1000,baseLayer:null};
+      this.environmentBlendMode='opaque';this.next=0;this.frameRate=72;
+      this.time=performance.now();this.queue=new Map();this.ended=false;
+      this.space=new EventTarget();this.pressed('right',0,true);
+    }
+    pressed(hand,n,down){
+      const b=this.inputSources.find(p=>p.handedness===hand).gamepad.buttons[n];
+      b.pressed=b.touched=down;b.value=+down;
+    }
+    updateRenderState(rs){Object.assign(this.renderState,rs)}
+    async requestReferenceSpace(type){this.reference=type;return this.space}
+    requestAnimationFrame(fn){if(this.ended)throw Error('RAF after exit');this.queue.set(++this.next,fn);return this.next}
+    cancelAnimationFrame(id){this.queue.delete(id)}
+    async end(){
+      if(this.ended)return;
+      this.ended=true;this.queue.clear();
+      const e=new Event('end');this.dispatchEvent(e);this.onend?.(e);
+    }
+    getViewer(yaw){
+      const n=this.renderState.depthNear,f=this.renderState.depthFar;
+      return {
+        transform:pose(0,1.42,0,yaw),
+        views:['left','right'].map((eye,j)=>{
+          let s=j*2-1;
+          return {eye,transform:pose(.0315*s*Math.cos(yaw),1.42,-.0315*s*Math.sin(yaw),yaw),
+            projectionMatrix:new Float32Array([.96,0,0,0, 0,1,0,0, s*.052,0,-(f+n)/(f-n),-1,0,0,-2*f*n/(f-n),0])};
+        })
+      }
+    }
+    tick({angle=Math.PI/2,yaw=0,shot=false,noHead=false,lost=null}={}){
+      if(this.ended||this.queue.size!==1)throw Error('Expected one live RAF. Got '+this.queue.size+' ended='+this.ended);
+      let [idx,raf]=this.queue.entries().next().value;this.queue.delete(idx);this.time+=40;
+      const frame={session:this,predictedDisplayTime:this.time,
+        getViewerPose:()=>noHead?null:this.getViewer(yaw),
+        getPose:(space,base)=>{
+          const s=space.name==='left'?-1:1;probe.poses.push(space.name);
+          if(space.name===lost)return null;
+          return {transform:pose(s*(.22-.145*Math.cos(angle)),1.24+.145*Math.sin(angle),-.47),emulatedPosition:false}
+        }};
+      probe.drawing={};probe.last={};probe.otherTargets=0;
+      raf(this.time,frame);
+      const draw=probe.drawing;probe.drawing=null;probe.frames++;
+      return {draw,hud:probe.last,other:probe.otherTargets,shot:shot?this.renderState.baseLayer.read():null};
+    }
+  }
+  class XRSystem extends EventTarget{
+    isSessionSupported(mode){return Promise.resolve(mode==='immersive-vr')}
+    async requestSession(mode,options){
+      probe.tries.push({mode,options,activation:navigator.userActivation?.isActive});
+      if(mode!=='immersive-vr')throw new DOMException('mode','NotSupportedError');
+      if(probe.block)throw new DOMException('Synthetic denial','NotAllowedError');
+      const s=new XRSession();probe.sessions.push(s);probe.session=s;return s;
+    }
+  }
+  set(window,'XRWebGLLayer',XRWebGLLayer);set(window,'XRSystem',XRSystem);set(window,'XRSession',XRSession);set(navigator,'xr',new XRSystem());
+  // Read public UI state only. The simulation and input hooks are untouched.
+  function watch(name,fn){
+    let curr;
+    Object.defineProperty(window,name,{configurable:true,
+      get(){return curr},
+      set(cb){curr=function(...args){fn(...args);return cb.apply(this,args)}}});
+  }
+  watch('paintGame',state=>{window.lastScreen={...state};probe.reads++});
+  watch('hamVRStatus',(s,msg)=>{probe.states.push([s,msg]);console.log('XR status',s,msg||'')});
+}
+async function main(){
+  const browser=await chromium.launch({executablePath:process.env.CHROME||undefined,args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
+  console.log('Writing stereo frames to',outdir);
+  const issues=[];
+  const page=await browser.newPage({viewport:{width:736,height:460}});
+  page.setDefaultTimeout(50000);
+  page.on('pageerror',e=>{console.error('Page error',e);issues.push(e.message)});
+  page.on('dialog',d=>{console.error('Dialog',d.message());issues.push(d.message());d.dismiss()});
+  page.on('console',m=>{
+    if(/XR status|HamSphere WebXR/i.test(m.text()))console.log('XR/browser',m.text());
+    if(m.type()==='error'||/WebGL: INVALID|framebuffer is incomplete/i.test(m.text())){
+      console.error('GL/browser',m.text());issues.push(m.text());
+    }
+  });
+  await page.addInitScript(installXR);
+  async function until(state){await page.waitForFunction(s=>probe.states.at(-1)?.[0]===s,state)}
+  async function running(n){await page.waitForFunction(n=>{if(probe.states.at(-1)?.[0]==='error')throw Error(probe.states.at(-1)[1]);return probe.sessions.length>=n&&probe.session?.queue?.size===1},n)}
+  function validate(frame,name){
+    const {shot,draw}=frame;const {image,...stats}=shot;
+    save(name,image);
+    console.log(name,draw,stats,frame.hud);
+    assert.equal(shot.err,0,'WebGL error');
+    assert.ok(draw['6,8,220,196']>3,'Draws left viewport');
+    assert.ok(draw['239,10,220,196']>3,'Draws right viewport');
+    assert.ok(shot.distinct.every(n=>n>80),'Both rendered eyes must survive side-by-side clears');
+    assert.ok(shot.diff>.5,'Different images for left and right eyes');
+  }
+  try {
+    await page.goto(url);
+    await page.waitForFunction(()=>window.lastScreen&&window.hamVR);
+    await page.locator('#vrEnter').waitFor({state:'visible'});
+    console.log('Ready',await page.evaluate(()=>[probe.states,lastScreen.room]));
+    assert.equal(await page.evaluate(()=>lastScreen.strokes),0);
+    await page.locator('#vrEnter').click();
+    await until('error');await page.locator('#vrMessage').waitFor({state:'visible'});
+    console.log('Rejected as expected',await page.locator('#vrMessage').innerText());
+    await page.evaluate(()=>probe.block=false);
+    await page.locator('#vrEnter').click();await running(1);
+    const intro=await page.evaluate(()=>{
+      let s=probe.session;
+      let event=new Event('select');event.inputSource=s.inputSources[0];s.dispatchEvent(event);
+      const first=s.tick({shot:true});s.tick();
+      s.pressed('right',0,false);s.tick();s.tick();
+      return {first,ref:s.reference,compatible:probe.compatible,tries:probe.tries};
+    });
+    console.log('Accepted',intro.ref,intro.compatible,intro.tries);
+    assert.equal(intro.ref,'local');
+    assert.ok(intro.tries.every(t=>t.activation===true),'Requires a real user gesture');
+    validate(intro.first,'stereo');
+    const {journal,close}=await page.evaluate(()=>{
+      const s=probe.session;
+      s.pressed('right',4,true);
+      s.tick();s.tick();
+      const journal=s.tick({shot:true});
+      s.pressed('right',4,false);s.tick();
+      s.pressed('right',4,true);s.tick();
+      s.pressed('right',4,false);const close=s.tick({shot:true});
+      return {journal,close};
+    });
+    validate(journal,'journal');validate(close,'game');
+    for(const k of ['6,8,220,196','239,10,220,196']){
+      // The content is one SpriteBatch per eye. Compare pixel colours below.
+      assert.ok(journal.hud[k]>close.hud[k]*2,'Opening journal changes both HUD batches');
+    }
+    assert.notEqual(journal.shot.image,close.shot.image);
+    const {turn,elapsed}=await page.evaluate(()=>{
+      const s=probe.session;
+      // Losing one grip pose must not retrigger a button held upon reacquisition.
+      s.tick({lost:'left'});s.pressed('left',0,true);s.tick({lost:'left'});
+      s.tick();s.tick();s.pressed('left',0,false);s.tick();s.tick();
+      s.pressed('left',0,true);s.pressed('left',1,true);
+      for(let i=0;i<5;i++)s.tick();
+      s.pressed('left',0,false);s.tick();
+      s.pressed('right',0,true);s.tick();s.tick();s.pressed('right',0,false);
+      s.tick();s.tick();
+      s.pressed('left',1,false);
+      const turn=s.tick({yaw:-.45,shot:true});
+      const elapsed=probe.frames;
+      return {turn,elapsed};
+    });
+    console.log('Frames',elapsed);validate(turn,'turned');
+    const jump=await page.evaluate(()=>{
+      const s=probe.session;
+      let end;
+      for(let i=0;i<=20;i++)end=s.tick({angle:Math.PI/2+Math.PI*i/10,shot:i===20});
+      return end;
+    });
+    validate(jump,'jump');
+    await page.evaluate(async()=>{probe.previous=probe.reads;await probe.session.end()});
+    await page.waitForFunction(()=>probe.reads>probe.previous&&!lastScreen.journal&&!lastScreen.paused);
+    const result=await page.evaluate(()=>({strokes:lastScreen.strokes,jumps:lastScreen.jumps,paused:lastScreen.paused,
+      frames:probe.frames,clock:lastScreen.clock,poses:probe.poses.length,states:probe.states,reads:probe.reads}));
+    console.log('After exit',result);
+    assert.equal(result.strokes,2,'Only two intentional triggers (no initial select or held repeats)');
+    assert.equal(result.jumps,1,'One simultaneous full orbit with both tracked hands');
+    assert.ok(result.poses>=result.frames*2,'One pose each hand for every active frame');
+    await page.locator('#vrButton').click();await running(2);
+    const again=await page.evaluate(()=>{
+      const s=probe.session; s.tick();s.pressed('right',0,false);
+      return s.tick({shot:true});
+    });
+    validate(again,'reentry');
+    // Y on the left Touch controller should end a re-entered session.
+    await page.evaluate(()=>{
+      probe.previous=probe.reads;
+      probe.session.pressed('left',5,true);probe.session.tick();
+    });
+    await page.waitForFunction(()=>probe.session.ended&&probe.reads>probe.previous&&!lastScreen.paused);
+    const final=await page.evaluate(()=>[lastScreen.strokes,lastScreen.jumps,probe.states.at(-1)?.[0]]);
+    assert.deepEqual(final,[2,1,'ended']);
+    console.log('Re-entry and clean Y exit',final);
+    assert.deepEqual(await page.evaluate(()=>probe.errors),[]);
+    assert.deepEqual(issues,[]);
+    console.log('XR smoke test PASSED');
+  } catch(e) {
+    console.error(await page.evaluate(()=>({states:probe.states,errors:probe.errors,tries:probe.tries,frames:probe.frames,reads:probe.reads,screen:window.lastScreen})).catch(()=>null));
+    await page.screenshot({path:path.join(outdir,'error.png'),timeout:2500}).catch(()=>{});
+    throw e;
+  } finally {await browser.close()}
+}
+main().catch(e=>{console.error(e);process.exit(1)});

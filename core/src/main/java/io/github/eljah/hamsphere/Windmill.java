@@ -184,15 +184,18 @@ public final class Windmill {
             if(count<2)return false;
             // A controller may approach the circle from rest. Find the nearest
             // earlier point that could close an entire orbit, ignoring the lead-in.
-            float minX=x,maxX=x,minY=y,maxY=y,best=.25f;
+            float minX=x,maxX=x,minY=y,maxY=y,best=Float.MAX_VALUE;
             int candidate=-1;
             for(int i=count-2;i>=0;i--){
                 minX=min(minX,xs[i]);maxX=max(maxX,xs[i]);
                 minY=min(minY,ys[i]);maxY=max(maxY,ys[i]);
                 float w=maxX-minX,h=maxY-minY;
                 if(count-i<9 || min(w,h)<2*minRadius || (tracked && t-ts[i]<.23f))continue;
-                float dx=(xs[i]-x)/w,dy=(ys[i]-y)/h,dist=dx*dx+dy*dy;
-                if(dist<best){candidate=i;best=dist;}
+                // Compare distances in the original coordinate system. Normalising
+                // by each arc's own bounds favours an older, wider head movement.
+                // Keep the newer start on sub-millimetre ties, also in GWT doubles.
+                float dx=xs[i]-x,dy=ys[i]-y,dist=dx*dx+dy*dy;
+                if(dist+1e-7f<best){candidate=i;best=dist;}
             }
             cx=(minX+maxX)*.5f;cy=(minY+maxY)*.5f;
             float radius=(maxX-minX+maxY-minY)*.25f;

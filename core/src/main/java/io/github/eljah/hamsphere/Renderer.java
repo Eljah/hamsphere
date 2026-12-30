@@ -101,8 +101,8 @@ final class Renderer implements Disposable {
         ball.idt().rotate(Vector3.Z,s.sideTurns*radiansToDegrees)
             .rotate(Vector3.X,s.turns*radiansToDegrees).rotate(Vector3.Y,-s.yaw*radiansToDegrees);
     }
-    void draw(Quest s,Vector3 eye,Matrix4 view,Matrix4 projection,Matrix4 palmView,int width,int height){
-        Gdx.gl.glViewport(0,0,width,height);
+    void draw(Quest s,Vector3 eye,Matrix4 view,Matrix4 projection,Matrix4 palmView,int x,int y,int width,int height){
+        Gdx.gl.glViewport(x,y,width,height);
         Gdx.gl.glDisable(GL_CULL_FACE);Gdx.gl.glDisable(GL_BLEND);
         Gdx.gl.glDepthMask(true);Gdx.gl.glEnable(GL_DEPTH_TEST);Gdx.gl.glDepthFunc(GL_LESS);
         Gdx.gl.glClearColor(.79f,.89f,.98f,1);Gdx.gl.glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);

@@ -16,7 +16,8 @@ public class HamGame extends ApplicationAdapter {
     private final Quaternion rot=new Quaternion();
     private final Sound[] sounds=new Sound[8];
     private Preferences prefs;
-    private boolean vr;
+    private boolean vr,screenRoll,centreOnFrame;
+    private final Vector3 origin=new Vector3(),lean=new Vector3();
     private final Windmill wind=new Windmill();
     private int hand,eyeId;
     private float saveDue;
@@ -46,8 +47,25 @@ public class HamGame extends ApplicationAdapter {
         if(prefs!=null){prefs.putString("campaign",q.save()).flush();q.dirty=false;saveDue=0;}
     }
     @Override public void pause(){save();wind.reset();}
+    /** The same simulation survives all changes of presentation. */
+    protected void browserVr(boolean enable){
+        if(enable==vr)return;
+        if(enable&&hud==null)hud=new HeadsetHud();
+        if(enable){screenRoll=q.rolling;q.rolling=prefs.getBoolean("webVrRoll",false);}
+        else q.rolling=screenRoll;
+        vr=enable;
+        centreOnFrame=enable;
+        q.look=q.spin=q.bank=turn=tilt=q.wheelL=q.wheelR=0;
+        paused=q.brake=q.journal=false;
+        wind.reset();lean.setZero();save();
+    }
+    protected void recenterVr(){centreOnFrame=true;wind.reset();}
+    protected boolean screenCovered(){return false;}
+    private String rollPreference(){
+        return vr&&Gdx.app.getType()==Application.ApplicationType.WebGL?"webVrRoll":"roll";
+    }
     public void setBrake(boolean braking){q.brake=braking;}
-    public void toggleRoll(){q.rolling=!q.rolling;prefs.putBoolean("roll",q.rolling).flush();}
+    public void toggleRoll(){q.rolling=!q.rolling;prefs.putBoolean(rollPreference(),q.rolling).flush();}
     public void input(int cmd,float a,float b){
         if(cmd==6){
             if(q.journal)q.journal=false;else paused=!paused;
@@ -74,10 +92,11 @@ public class HamGame extends ApplicationAdapter {
         }
     }
     @Override public void render(){
+        if(vr)return;
         int w=Gdx.graphics.getBackBufferWidth(),h=Gdx.graphics.getBackBufferHeight();
         if(w<1||h<1)return;
         float aspect=w/(float)h,dt=Math.min(.12f,Gdx.graphics.getDeltaTime());
-        if(!paused&&!q.won&&!q.journal){
+        if(!paused&&!q.won&&!q.journal&&!screenCovered()){
             wind.tick(dt);
             q.yaw+=turn*dt*2.11f;q.look=clamp(q.look+tilt*dt*1.58f,-1.4f,1.4f);
             step(dt);
@@ -87,7 +106,7 @@ public class HamGame extends ApplicationAdapter {
         projection.setToProjection(.006f,52,clamp(73+(1.35f-aspect)*18,68,91),aspect);
         view.idt().rotate(Vector3.Z,-q.bank*radiansToDegrees).rotate(Vector3.X,(q.spin-q.look)*radiansToDegrees)
             .rotate(Vector3.Y,q.yaw*radiansToDegrees).translate(-eye.x,-eye.y,-eye.z);
-        render.draw(q,eye,view,projection,palm.idt(),w,h);
+        render.draw(q,eye,view,projection,palm.idt(),0,0,w,h);
         updateHud(q,render.targetX,render.targetY,render.visible);
     }
     protected void updateHud(Quest state,float x,float y,boolean visible){}
@@ -95,10 +114,18 @@ public class HamGame extends ApplicationAdapter {
         centre.set(head[0],head[1],head[2]);
         rot.set(head[3],head[4],head[5],head[6]).transform(forward.set(0,0,-1));
         heading=atan2(forward.x,-forward.z);
+        if(centreOnFrame){
+            origin.set(centre);turn=q.yaw-heading;centreOnFrame=false;
+        }
+        // Physical leaning adds parallax within the shell, without moving the player through walls.
+        if(Gdx.app.getType()==Application.ApplicationType.WebGL){
+            lean.set(centre).sub(origin).scl(.26f).limit(q.free?.023f:.054f);
+            hud.browserTracking(left[7]<.5f||right[7]<.5f);
+        }
         q.yaw=heading+turn;
         if(reset){q.reset();wind.reset();}
         if(action){q.book();wind.reset();save();}
-        if(!q.journal&&!q.won){
+        if(dt>0&&!q.journal&&!q.won){
             wind.tick(dt);
             if(l)q.paw(0);
             if(r)q.paw(1);
@@ -110,17 +137,20 @@ public class HamGame extends ApplicationAdapter {
         render.prepare(q,head,left,right,1);
     }
     public void vrEye(float[] pose,float[] proj,int w,int h){
+        vrEye(pose,proj,0,0,w,h,eyeId++==0);
+    }
+    protected void vrEye(float[] pose,float[] proj,int x,int y,int w,int h,boolean leftEye){
         projection.set(proj);
         // Scale IPD and controller space together to experience the room at hamster scale.
         offset.set(pose[0],pose[1],pose[2]).sub(centre).scl(.26f);
         rot.set(pose[3],pose[4],pose[5],pose[6]).conjugate();
         palm.set(rot).translate(-offset.x,-offset.y,-offset.z);
-        eye.set(offset).rotateRad(Vector3.Y,-turn).add(q.x,q.y+.011f,q.z);
+        eye.set(offset).add(lean).rotateRad(Vector3.Y,-turn).add(q.x,q.y+.011f,q.z);
         view.set(rot).rotate(Vector3.Z,-q.bank*radiansToDegrees).rotate(Vector3.X,q.spin*radiansToDegrees)
             .rotate(Vector3.Y,turn*radiansToDegrees).translate(-eye.x,-eye.y,-eye.z);
-        render.draw(q,eye,view,projection,palm,w,h);
+        render.draw(q,eye,view,projection,palm,x,y,w,h);
         hud.setProjection(proj);
-        hud.draw(q,w,h,render.targetX,render.targetY,render.visible,eyeId++==0);
+        hud.draw(q,w,h,render.targetX,render.targetY,render.visible,leftEye);
     }
     @Override public void resume(){if(render!=null)render.invalidate();}
     @Override public void dispose(){

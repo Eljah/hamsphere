@@ -1,6 +1,7 @@
 package io.github.eljah.browser;
 
 import com.badlogic.gdx.ApplicationListener;
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.backends.gwt.*;
 import com.badlogic.gdx.backends.gwt.preloader.Preloader;
 import io.github.eljah.hamsphere.*;
@@ -9,6 +10,7 @@ public class Launcher extends GwtApplication {
     public GwtApplicationConfiguration getConfig(){
         GwtApplicationConfiguration c=new GwtApplicationConfiguration(false);
         c.padVertical=0;c.padHorizontal=0;c.antialiasing=true;c.useAccelerometer=false;
+        c.xrCompatible=true;
         return c;
     }
     public Preloader.PreloaderCallback getPreloaderCallback(){
@@ -19,16 +21,51 @@ public class Launcher extends GwtApplication {
     }
     public ApplicationListener createApplicationListener(){return new BrowserGame();}
     static class BrowserGame extends HamGame {
+        // WebXR fills these arrays in place. The projection is a Java float[] for Matrix4.set.
+        private final float[] head=new float[8],left=new float[8],right=new float[8];
+        private final float[] eye=new float[8],projection=new float[16];
+        private boolean immersive;
         @Override public void create(){
-            super.create();bind();
+            super.create();
+            bind(((GwtGraphics)Gdx.graphics).getContext(),head,left,right,eye,projection);
         }
-        private native void bind() /*-{
+        @Override protected native boolean screenCovered() /*-{
+            return !!$wnd.hamVRPrompt;
+        }-*/;
+        private native void bind(Object gl,float[] head,float[] left,float[] right,float[] eye,float[] projection) /*-{
           var self=this;
           $wnd.inputGame=$entry(function(cmd,x,y){
              self.@io.github.eljah.browser.Launcher.BrowserGame::command(IDD)(cmd,x||0,y||0);
           });
+          if(!$wnd.hamVR)return;
+          $wnd.hamVR.attach(gl,{
+             head:head, left:left, right:right, eye:eye, projection:projection,
+             mode:function(active){
+                self.@io.github.eljah.browser.Launcher.BrowserGame::mode(Z)(active);
+             },
+             recenter:function(){
+                self.@io.github.eljah.browser.Launcher.BrowserGame::resetTracking()();
+             },
+             update:function(dt,buttons,stick){
+                self.@io.github.eljah.browser.Launcher.BrowserGame::update(DID)(dt,buttons,stick);
+             },
+             draw:function(x,y,w,h,leftEye){
+                self.@io.github.eljah.browser.Launcher.BrowserGame::draw(IIIIZ)(x,y,w,h,leftEye);
+             }
+          });
         }-*/;
-        void command(int cmd,double x,double y){input(cmd,(float)x,(float)y);}
+        private void mode(boolean active){browserVr(active);immersive=active;bookOpen=false;}
+        private void resetTracking(){recenterVr();}
+        private void update(double dt,int buttons,double stick){
+            setBrake((buttons&4)!=0);
+            if((buttons&32)!=0)toggleRoll();
+            vrFrame((float)dt,head,left,right,(buttons&1)!=0,(buttons&2)!=0,
+                    (float)stick,(buttons&8)!=0,(buttons&16)!=0);
+        }
+        private void draw(int x,int y,int w,int h,boolean leftEye){
+            vrEye(eye,projection,x,y,w,h,leftEye);
+        }
+        private void command(int cmd,double x,double y){if(!immersive)input(cmd,(float)x,(float)y);}
         private boolean bookOpen;
         @Override protected void updateHud(Quest q,float x,float y,boolean visible){
             if(q.journal&&!bookOpen) {
