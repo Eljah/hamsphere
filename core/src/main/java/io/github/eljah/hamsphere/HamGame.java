@@ -17,38 +17,57 @@ public class HamGame extends ApplicationAdapter {
     private final Sound[] sounds=new Sound[8];
     private Preferences prefs;
     private boolean vr;
-    private int checkpoint,hand,eyeId;
+    private final Windmill wind=new Windmill();
+    private int hand,eyeId;
+    private float saveDue;
     private float heading,turn,tilt;
 
     @Override public void create(){
         vr=Gdx.app.getType()==Application.ApplicationType.Android;
-        prefs=Gdx.app.getPreferences("HamSphere-1");
-        q.load(checkpoint=clamp(prefs.getInteger("room",0),0,4));
+        prefs=Gdx.app.getPreferences("HamSphere-House");
+        q.restore(prefs.getString("campaign",""));
         q.rolling=prefs.getBoolean("roll",!vr);
         soundOn=prefs.getBoolean("sound",true);
-        render=new Renderer();
+        render=new Renderer();render.wind=wind;
         if(vr)hud=new HeadsetHud();
         if(Gdx.audio!=null)for(int i=1;i<8;i++)sounds[i]=Gdx.audio.newSound(Gdx.files.internal("fx"+i+".wav"));
     }
     private void step(float dt){
+        int old=q.room;
         q.advance(dt);
-        if(checkpoint!=q.room){checkpoint=q.room;prefs.putInteger("room",checkpoint).flush();}
+        if(old!=q.room){wind.reset();turn=tilt=0;}
+        q.wheelL=wind.progress(0);q.wheelR=wind.progress(1);
+        saveDue+=dt;
+        if(q.dirty||saveDue>5)save();
         if(q.sound!=0&&soundOn&&sounds[q.sound]!=null)sounds[q.sound].play(q.sound==Quest.TAP?.32f:.65f);
         q.sound=0;
     }
+    private void save(){
+        if(prefs!=null){prefs.putString("campaign",q.save()).flush();q.dirty=false;saveDue=0;}
+    }
+    @Override public void pause(){save();wind.reset();}
     public void setBrake(boolean braking){q.brake=braking;}
     public void toggleRoll(){q.rolling=!q.rolling;prefs.putBoolean("roll",q.rolling).flush();}
     public void input(int cmd,float a,float b){
-        if(cmd==6){paused=!paused;turn=tilt=0;q.brake=false;return;}
+        if(cmd==6){
+            if(q.journal)q.journal=false;else paused=!paused;
+            turn=tilt=0;q.brake=false;wind.reset();save();return;
+        }
         if(cmd==7){toggleRoll();return;}
         if(cmd==8){soundOn=!soundOn;prefs.putBoolean("sound",soundOn).flush();return;}
-        if(cmd==9){q.reset();paused=false;return;}
-        if(cmd==10){q.misses=q.strokes=0;q.load(0);paused=false;return;}
+        if(cmd==9){q.reset();wind.reset();turn=tilt=0;paused=false;return;}
+        if(cmd==10){q.newGame();wind.reset();turn=tilt=0;paused=false;return;}
         if(paused)return;
+        if(cmd==3){q.book();wind.reset();turn=tilt=0;save();return;}
+        if(q.journal||q.won)return;
         switch(cmd){
             case 0:case 1:q.paw(cmd);break;
             case 2:q.paw(hand=1-hand);break;
-            case 3:q.use();break;
+            case 12:wind.start();wind.draw(a,b);break;
+            case 13:if(wind.draw(a,b))q.vault();break;
+            case 14:wind.finish();break;
+            case 15:if(wind.key((int)a))q.vault();break;
+            case 16:wind.reset();break;
             case 4:turn=a;tilt=b;break;
             case 5:q.brake=a>0;break;
             case 11:q.yaw+=a;q.look=clamp(q.look+b,-1.4f,1.4f);break;
@@ -58,7 +77,8 @@ public class HamGame extends ApplicationAdapter {
         int w=Gdx.graphics.getBackBufferWidth(),h=Gdx.graphics.getBackBufferHeight();
         if(w<1||h<1)return;
         float aspect=w/(float)h,dt=Math.min(.12f,Gdx.graphics.getDeltaTime());
-        if(!paused&&!q.won){
+        if(!paused&&!q.won&&!q.journal){
+            wind.tick(dt);
             q.yaw+=turn*dt*2.11f;q.look=clamp(q.look+tilt*dt*1.58f,-1.4f,1.4f);
             step(dt);
         }
@@ -76,12 +96,17 @@ public class HamGame extends ApplicationAdapter {
         rot.set(head[3],head[4],head[5],head[6]).transform(forward.set(0,0,-1));
         heading=atan2(forward.x,-forward.z);
         q.yaw=heading+turn;
-        if(reset)q.reset();
-        if(l)q.paw(0);
-        if(r)q.paw(1);
-        if(action)q.use();
-        q.yaw+=stick*dt*1.74f;
-        step(dt);turn=q.yaw-heading;eyeId=0;
+        if(reset){q.reset();wind.reset();}
+        if(action){q.book();wind.reset();save();}
+        if(!q.journal&&!q.won){
+            wind.tick(dt);
+            if(l)q.paw(0);
+            if(r)q.paw(1);
+            if(wind.tracked(head,left,right))q.vault();
+            q.yaw+=stick*dt*1.74f;
+            step(dt);turn=q.yaw-heading;
+        }
+        eyeId=0;
         render.prepare(q,head,left,right,1);
     }
     public void vrEye(float[] pose,float[] proj,int w,int h){

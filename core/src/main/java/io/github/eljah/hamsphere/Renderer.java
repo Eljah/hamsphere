@@ -12,7 +12,8 @@ final class Renderer implements Disposable {
     private final Geo home=new Geo(), actors=new Geo(), hands=new Geo();
     private final ShaderProgram scene=program("scene.vert","scene.frag"), depth=program("scene.vert","depth.frag"),glass=program("shell.vert","shell.frag");
     private final Matrix4 sun=new Matrix4(), vp=new Matrix4(), ray=new Matrix4(), ball=new Matrix4();
-    private final Vector3 point=new Vector3(), pet=new Vector3(),delta=new Vector3();
+    private final Vector3 pet=new Vector3(),delta=new Vector3();
+    Windmill wind;
     private final Mesh quad=new Mesh(true,4,0,new VertexAttribute(VertexAttributes.Usage.Position,2,"a_position"));
     private final FrameBuffer shadow;
     private Texture noise;
@@ -22,8 +23,6 @@ final class Renderer implements Disposable {
     Renderer(){
         shadow=new FrameBuffer(Pixmap.Format.RGBA8888,1536,1536,true);
         shadow.getColorBufferTexture().setFilter(Texture.TextureFilter.Nearest,Texture.TextureFilter.Nearest);
-        sun.setToOrtho(-5.35f,5.35f,-4.5f,4.5f,.1f,25)
-          .mul(new Matrix4().setToLookAt(new Vector3(-10,8.3f,-4),new Vector3(0,1,0),Vector3.Y));
         quad.setVertices(new float[]{-1,-1,1,-1,-1,1,1,1});
         texture();
     }
@@ -43,10 +42,19 @@ final class Renderer implements Disposable {
         if(!shader.isCompiled())throw new IllegalStateException(shader.getLog());
         return shader;
     }
-    void invalidate(){loaded=-1;noise.dispose();texture();}
+    void rebuild(){loaded=-1;}
+    void invalidate(){rebuild();noise.dispose();texture();}
+    private void sunlight(boolean corridor){
+        // Half extents in the light's X/Y basis. Keep the complete 20 m passage
+        // inside the shadow map with a margin for the PCF kernel at both ends.
+        float width=corridor?11.25f:5.35f, height=corridor?6.4f:4.5f;
+        sun.setToOrtho(-width,width,-height,height,.1f,25)
+            .mul(new Matrix4().setToLookAt(new Vector3(-10,8.3f,-4),new Vector3(0,1,0),Vector3.Y));
+    }
     void prepare(Quest s,float[] head,float[] left,float[] right,float aspect){
         if(loaded!=s.room){
-            home.clear();Interiors.build(home,s.room);Props.fixed(home,s.room);
+            sunlight(s.room%7==6);
+            home.clear();Interiors.build(home,s.room);Props.fixed(home,s);
             Gdx.app.log("HamSphere",Quest.ROOMS[s.room]+" / "+home.triangles()+" triangles");
             home.upload(true);
             shadow.begin();
@@ -55,9 +63,7 @@ final class Renderer implements Disposable {
             depth.bind();depth.setUniformMatrix("u_mvp",sun);home.render(depth);shadow.end();loaded=s.room;
         }
         actors.clear();Props.moving(actors,s);actors.upload(false);
-        if(s.room==2)pet.set(.79f,.80f,-.2f);
-        else if(s.room==3)pet.set(1.15f,.724f,-.32f);
-        else pet.set(s.petX,0,s.petZ);
+        pet.set(s.petX,s.petY,s.petZ);
         hands.clear();
         for(int side=-1;side<=1;side+=2){
             float f=side<0?s.gripL:s.gripR;
@@ -74,8 +80,19 @@ final class Renderer implements Disposable {
                 hands.rx(atan2(py,(float)Math.sqrt(px*px+pz*pz))*radiansToDegrees);
                 hands.rz(2*atan2(ctl[5],ctl[6])*radiansToDegrees);
             }else{
+                // One planar pointer stroke drives mirrored wrists on the inner
+                // sphere. A tracked pose above always takes priority over it.
+                float mix=head==null && wind!=null?wind.weight():0;
+                float dx=mix>0?wind.offsetX():0,dy=mix>0?wind.offsetY():0;
+                float reach=Math.min(1,aspect);
+                float tx=side*(.049f+.029f*dx)*reach,ty=(-.013f+.038f*dy)*reach;
+                float tz=-(float)Math.sqrt(.115f*.115f-tx*tx-ty*ty);
+                px+=(tx-px)*mix;py+=(ty-py)*mix;pz+=(tz-pz)*mix;
                 hands.move(px,py+.0014f*sin(s.clock*2.8f+side),pz);
-                hands.ry(-side*22);hands.rz(side*(21+9*f));hands.rx(-12+26*f);
+                hands.ry(-side*22*(1-mix)-mix*atan2(px,-pz)*radiansToDegrees);
+                hands.rz(side*(21+9*f+mix*(18*dx-14*dy)));
+                hands.rx((-12+26*f)*(1-mix)+mix*atan2(py,-pz)*radiansToDegrees);
+                f=Math.min(1,f+mix*(.15f-.13f*dy));
             }
             if(s.free)hands.scale(.72f,.72f,.72f);
             Animals.paw(hands,s.clock,side<0,f);hands.pop();
@@ -90,13 +107,11 @@ final class Renderer implements Disposable {
         Gdx.gl.glDepthMask(true);Gdx.gl.glEnable(GL_DEPTH_TEST);Gdx.gl.glDepthFunc(GL_LESS);
         Gdx.gl.glClearColor(.79f,.89f,.98f,1);Gdx.gl.glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
         vp.set(projection).mul(view);
-        point.set(s.goalX,s.goalY,s.goalZ).prj(vp);
-        targetX=point.x*.5f+.5f;targetY=point.y*.5f+.5f;
-        visible=point.z<1&&point.z>0&&targetX>.04f&&targetX<.96f&&targetY>.14f&&targetY<.91f;
+        visible=false;
         noise.bind(1);shadow.getColorBufferTexture().bind(0);
         scene.bind();scene.setUniformi("u_depth",0);scene.setUniformi("u_noise",1);
         scene.setUniformMatrix("u_sun",sun);scene.setUniformMatrix("u_mvp",vp);
-        scene.setUniformf("u_toy",s.room==0?s.toyX:100f,0f,s.toyZ);
+        scene.setUniformf("u_toy",s.toyX,0f,s.toyZ);
         scene.setUniformf("u_pet",pet);scene.setUniformf("u_eye",eye);scene.setUniformf("u_flash",s.flash);scene.setUniformf("u_hands",0);
         home.render(scene);actors.render(scene);
         Gdx.gl.glDisable(GL_DEPTH_TEST);Gdx.gl.glEnable(GL_BLEND);

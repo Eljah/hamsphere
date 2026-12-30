@@ -4,64 +4,114 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#20272c">
-<title>HamSphere · Большой побег</title>
+<title>HamSphere · Тайные ходы</title>
 <link rel="icon" href="hamster.svg">
-<link rel="stylesheet" href="game.css">
+<link rel="stylesheet" href="game.css?v=2">
 </head>
 <body>
 <div id="embed-ham"></div>
-<svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
+<svg class="defs" width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
 <symbol id="vr" viewBox="0 0 24 24"><path d="M4 5h16a2 2 0 0 1 2 2l1 9a2.5 2.5 0 0 1-2.5 3h-4q-1.5 0-2.5-2l-1-1.5q-1-1.5-2 0L10 17q-1 2-2.5 2h-4A2.5 2.5 0 0 1 1 16L2 7a2 2 0 0 1 2-2Z"/><path d="M6 12h2m8 0h2"/></symbol>
 <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4.5" d="M7.5 5v14m9-14v14"/></symbol>
 <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9q3 3 0 6m3-10q6 7 0 14"/></symbol>
 <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m-6 0 6-6"/></symbol>
 <symbol id="full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
 <symbol id="paw" viewBox="0 0 24 24"><g stroke="none" fill="currentColor"><ellipse cx="8.7" cy="5.3" rx="2.45" ry="3.5"/><ellipse cx="15.3" cy="5.3" rx="2.45" ry="3.5"/><ellipse cx="3.4" cy="10.8" rx="2.25" ry="3"/><ellipse cx="20.6" cy="10.8" rx="2.25" ry="3"/><path d="M6 14Q12 5 18 14C25 24 15 20 12 20S-1 24 6 14"/></g></symbol>
-<symbol id="arrow" viewBox="0 0 24 24"><path fill="currentColor" stroke-width="1" d="M12 2l9 19-9-5-9 5Z"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5q-6-2-10 1v15M5 9q2-1 4 0m6 0q2-1 4 0M5 13q2-1 4 0"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="cat" viewBox="0 0 24 24"><path d="M4 10 3 3l6 4q3-1 6 0l6-4-1 7q6 11-8 11T4 10Z"/><path d="M8 12v1m8-1v1m-5 3 1 1 1-1"/></symbol>
+<symbol id="door" viewBox="0 0 24 24"><path d="M4 21V4l11-2v20L4 21h16V4h-4m-5 8h.5"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+<symbol id="tick" viewBox="0 0 24 24"><path stroke-width="3.2" d="m4 13 5 5L20 6"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="loop" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-4-7m1-3 4 6-7 1"/></symbol>
+<symbol id="brake" viewBox="0 0 24 24"><path d="M5 8v8m14-8v8M9 6v12m6-12v12"/></symbol>
 </defs></svg>
-<div id="loader"><img src="hamster.svg" alt=""><b>Ham<span>Sphere</span></b><small id="loadtext">Собираем дом…</small></div>
+<div id="loader"><img src="hamster.svg" alt=""><b>Ham<span>Sphere</span></b><small id="loadtext">Отпираем дом…</small></div>
 <div id="hud" hidden>
-  <div class="fade"></div>
-  <header><div class="brand"><img src="hamster.svg" alt="">Ham<span>Sphere</span></div>
-    <nav><a class="glass apk" href="https://github.com/Eljah/hamsphere/releases/latest/download/HamSphere.apk" title="Скачать APK для Meta Quest"><svg><use href="#vr"/></svg>VR · APK<svg class="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
-      <button id="audio" class="glass" title="Звук (M)"><svg><use href="#sound"/></svg></button>
-      <button id="expand" class="glass" title="На весь экран (F)"><svg><use href="#full"/></svg></button>
-      <button class="glass" data-cmd="6" title="Пауза (Esc)"><svg><use href="#pause"/></svg></button>
-    </nav>
-  </header>
-  <section class="quest">
-    <div class="room"><span id="room"></span><div id="progress"><i></i><i></i><i></i><i></i><i></i></div></div>
-    <h1 id="objective"></h1>
-  </section>
-  <div id="marker"><div class="diamond"><svg><use href="#paw"/></svg></div><span id="distance"></span><div id="stem"></div></div>
-  <div id="guide" class="glass"><svg><use href="#arrow"/></svg><span></span></div>
-  <div id="loot"></div>
-  <div id="toast" hidden></div>
-  <div id="song" hidden><i>Q</i><i>E</i><i>E</i><i>Q</i></div>
-  <button id="use" class="cta" data-cmd="3" hidden><kbd>↵</kbd> <span></span></button>
-  <div id="controls" class="glass">
-    <span><kbd id="ql">Q</kbd><kbd id="er">E</kbd> <b>Лапки по очереди</b></span>
-    <span><kbd>A</kbd><kbd>D</kbd> <b>Поворот</b></span>
-    <span><kbd>S</kbd> <b>Тормоз</b></span>
-  </div>
-  <div id="mobile"><button data-cmd="0"><svg><use href="#paw"/></svg></button><span>Веди пальцем, чтобы осмотреться</span><button data-cmd="1"><svg><use href="#paw"/></svg></button></div>
+ <div class="fade"></div>
+ <header>
+  <div class="brand"><img src="hamster.svg" alt="">Ham<span>Sphere</span></div>
+  <nav>
+   <button id="bookButton" class="glass" title="Журнал и план дома (J или Tab)" data-cmd="3"><svg><use href="#book"/></svg><span>Журнал</span><kbd>J</kbd></button>
+   <a class="glass apk" href="https://github.com/Eljah/hamsphere/releases/latest/download/HamSphere.apk" title="Скачать APK для Meta Quest"><svg><use href="#vr"/></svg><span><b>VR · </b>APK</span></a>
+   <button id="audio" class="glass" title="Звук (M)"><svg><use href="#sound"/></svg></button>
+   <button id="expand" class="glass" title="На весь экран (F)"><svg><use href="#full"/></svg></button>
+   <button class="glass" data-cmd="6" title="Пауза (Esc)"><svg><use href="#pause"/></svg></button>
+  </nav>
+ </header>
+ <section class="place">
+  <div id="wing"></div><h1><span id="room"></span><svg id="done" hidden><use href="#tick"/></svg></h1>
+  <div class="stats"><span title="Решённые комнаты"><svg><use href="#door"/></svg><b id="count"></b></span><span title="Время в игре"><svg><use href="#clock"/></svg><b id="time"></b></span><span title="Сколько раз поймал кот" id="alert"><svg><use href="#cat"/></svg><b id="catches"></b></span></div>
+ </section>
+ <div id="notice"><div id="toast" role="status" hidden></div><span id="near" hidden></span></div>
+ <div id="controls" class="glass">
+  <span><kbd id="ql">Q</kbd><kbd id="er">E</kbd>Лапки</span>
+  <span><kbd>A</kbd><kbd>D</kbd>Поворот</span>
+  <span><kbd>S</kbd>Тормоз</span>
+  <span><svg><use href="#loop"/></svg>Прыжок — круг правой кнопкой</span>
+ </div>
+ <div id="mobile">
+  <button data-paw="0" aria-label="Левая лапка"><svg><use href="#paw"/></svg></button>
+  <button id="brake" aria-label="Тормоз"><svg><use href="#brake"/></svg></button>
+  <button id="wheel" aria-label="Проведи полный круг для прыжка"><svg><use href="#loop"/></svg>Круг</button>
+  <button data-paw="1" aria-label="Правая лапка"><svg><use href="#paw"/></svg></button>
+ </div>
+ <svg id="trail" width="100%" height="100%" hidden><polyline id="trace"/></svg>
+ <div id="wind" class="glass" hidden><svg viewBox="0 0 50 50"><circle cx="25" cy="25" r="20"/><circle class="charge" id="arc" cx="25" cy="25" r="20" pathLength="100"/><use href="#paw" x="14" y="14" width="22" height="22"/></svg><span id="rotation">0°</span></div>
 </div>
-<div id="modal" hidden>
+<div id="journal" class="layer" hidden role="dialog" aria-modal="true" aria-label="Журнал и план дома">
+ <article class="book">
+  <section class="plan">
+   <div class="topline"><span class="stamp">План дома</span><div id="tabs" aria-label="Выбор крыла"></div></div>
+   <h2 id="mapTitle"></h2>
+   <button class="passage" id="out"></button>
+   <div id="map"></div>
+   <button class="passage" id="back"></button>
+   <div class="legend">
+    <span><svg><use href="#paw"/></svg>Ты здесь</span>
+    <span><svg><use href="#door"/></svg>Открыто</span>
+    <span><svg><use href="#lock"/></svg>Заперто</span>
+    <span><svg><use href="#tick"/></svg>Решено</span>
+   </div>
+  </section>
+  <section class="notes">
+   <button class="close" title="Закрыть журнал" data-cmd="3"><svg><use href="#close"/></svg></button>
+   <div class="stamp"><svg><use href="#book"/></svg>Журнал побега</div>
+   <h2 id="noteTitle"></h2>
+   <div id="noteState"></div>
+   <p id="objective"></p>
+   <p id="clue"></p>
+   <div id="folds">
+    <details id="supply"><summary>Что осталось в комнате</summary><p id="items"></p></details>
+    <details id="tipFold"><summary>Ещё одна зацепка</summary><p id="detail"></p></details>
+   </div>
+   <div class="bottom">
+    <button id="locate"><svg><use href="#paw"/></svg>Моя комната</button>
+    <button data-cmd="3" class="cta">В игру</button>
+   </div>
+  </section>
+ </article>
+</div>
+<div id="modal" class="layer" hidden role="dialog" aria-modal="true" aria-labelledby="title">
  <section>
-  <img src="hamster.svg" alt="">
-  <small id="chapter"></small>
+  <img src="hamster.svg" alt=""><small id="chapter"></small>
   <h2 id="title">Пауза</h2>
   <div id="manual">
-    <p>Заручись помощью животных, найди путь на шкаф и выскользни из шара раньше, чем тебя поймает кот.</p>
-    <p><strong>Q / E</strong> или кнопки мыши — толчок лапкой. Можно нажимать <strong>W</strong> или <strong>пробел</strong> несколько раз. Для поворота веди мышью с зажатой кнопкой или жми стрелки.</p>
-    <p><strong>S</strong> — тормоз. <strong>Enter</strong> — действие рядом с целью. На телефоне касайся лапок и веди пальцем по экрану.</p>
-    <button id="spin" data-cmd="7"></button>
+   <p>Исследуй четыре крыла дома и найди выход из шара. Толкай предметы шаром, перекатывай их между комнатами и берегись кота.</p>
+   <p class="desktop"><strong>Q / E</strong> — левая и правая лапки. Часто жми их по очереди или повторно нажимай <strong>W</strong>. Поворачивайся мышью с зажатой левой кнопкой или клавишами <strong>A / D</strong>. Тормози на <strong>S</strong>.</p>
+   <p class="desktop"><strong>Для прыжка</strong> зажми правую кнопку мыши и очерти полный круг. С клавиатуры удерживай Shift и нажимай <strong>↑ → ↓ ← ↑</strong> по порядку.</p>
+   <p class="touch"><strong>Жми лапки по очереди.</strong> Веди пальцем по экрану, чтобы осмотреться. Для прыжка проведи полный круг, начав на кнопке «Круг».</p>
+   <p><strong>Журнал</strong> хранит план дома, условия открытия дверей и подсказки. <span class="desktop">Открой его клавишей J или Tab.</span></p>
+   <p>Если груз застрял, верни шар ко входу клавишей R или кнопкой ниже. Грузы в этой комнате вернутся на исходные места. Решённые задачи сохранятся.</p>
+   <button id="spin" data-cmd="7"></button>
   </div>
   <p id="stats" hidden></p>
   <button class="cta" id="resume">Продолжить</button>
-  <div id="again"><button data-cmd="9">Заново в комнате</button><button data-cmd="10">Новая игра</button></div>
+  <div id="again"><button data-cmd="9">Вернуть вещи и шар</button><button id="newGame">Новая игра</button></div>
+  <div id="confirm" hidden><p>Начать сначала? Все решённые задачи и найденные вещи будут сброшены.</p><button id="cancel">Отмена</button><button data-cmd="10">Начать заново</button></div>
  </section>
 </div>
 <noscript>Для игры нужны JavaScript и WebGL.</noscript>
-<script src="ui.js"></script><script src="ham/ham.nocache.js"></script>
+<script src="ui.js?v=2"></script><script src="ham/ham.nocache.js?v=2"></script>
 </body></html>

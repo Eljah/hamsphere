@@ -9,7 +9,7 @@ import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.NinePatch;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
-import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.utils.Disposable;
 
@@ -22,13 +22,12 @@ public final class HeadsetHud implements Disposable {
     private static final Color LIGHT = new Color(0xc7dce5ff);
     private static final Color DIM = new Color(0x496071ff);
     private static final float DEPTH = 2f; // metres from the viewer
-    private final SpriteBatch batch = new SpriteBatch(256);
+    private final SpriteBatch batch = new SpriteBatch(1024);
     private final BitmapFont font = new BitmapFont(Gdx.files.internal("vr.fnt"),false);
     private final GlyphLayout layout = new GlyphLayout();
     private final Matrix4 canvas = new Matrix4();
-    private final TextureRegion disk, ring, pointer, paw, check;
+    private final TextureRegion disk, ring, paw, check, square;
     private final NinePatch card;
-    private final String[] titles = new String[Quest.ROOMS.length];
     private final StringBuilder buffer = new StringBuilder(96);
     private float fx,fy,cx,cy,eyeOffset;
 
@@ -37,12 +36,11 @@ public final class HeadsetHud implements Disposable {
         tex.setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
         font.setUseIntegerPositions(false);
         disk=new TextureRegion(tex,0,0,64,64);
+        square=new TextureRegion(tex,29,29,5,5);
         ring=new TextureRegion(tex,64,0,64,64);
-        pointer=new TextureRegion(tex,128,0,64,64);
         paw=new TextureRegion(tex,192,0,64,64);
         card=new NinePatch(new TextureRegion(tex,256,0,64,64),17,17,17,17);
         check=new TextureRegion(tex,320,0,64,64);
-        for(int i=0;i<titles.length;i++)titles[i]=(i+1)+" / "+titles.length+"   ·   "+Quest.ROOMS[i];
     }
 
     /** Each eye uses its own asymmetric OpenGL frustum. No shared centre assumption. */
@@ -65,10 +63,8 @@ public final class HeadsetHud implements Disposable {
         batch.setProjectionMatrix(canvas);
         batch.begin();
         if(s.won)victory(s);
-        else {
-            if(visible&&!s.canUse&&!s.locked)marker(s,targetX,targetY);
-            panel(s);
-        }
+        else if(s.journal)journal(s);
+        else panel(s);
         batch.end();
     }
 
@@ -80,7 +76,25 @@ public final class HeadsetHud implements Disposable {
         batch.setColor(color.r,color.g,color.b,opacity);
         card.draw(batch,x-w*.5f,y-h*.5f,w,h);
     }
+    // The compact VR atlas has only basic punctuation. Preserve separators in clues.
+    private final StringBuilder printable=new StringBuilder(180);
+    private CharSequence glyphs(CharSequence input){
+        printable.setLength(0);
+        for(int i=0;i<input.length();i++){
+            char ch=input.charAt(i);
+            switch(ch){
+                case '№':printable.append('#');break;
+                case '→':printable.append(" - ");break;
+                case '–':printable.append('-');break;
+                case '«':case '»':printable.append('"');break;
+                default:printable.append(ch);
+            }
+        }
+        return printable;
+    }
+
     private void text(CharSequence value,float x,float y,float size,float width,Color color) {
+        value=glyphs(value);
         float scale=size/48;
         font.getData().setScale(scale);
         font.setColor(color);
@@ -92,55 +106,115 @@ public final class HeadsetHud implements Disposable {
         font.draw(batch,layout,x-layout.width*.5f,y+font.getCapHeight()*.5f);
     }
 
-    private void marker(Quest s,float u,float v) {
-        float d=s.distance(s.goalX,s.goalZ), dy=s.goalY-s.y;
-        if(d<.55f)return;
-        // The game projects the target into each eye. Remove near-field parallax
-        // before drawing its pointer on the same plane as the rest of the guide.
-        float x=(2*u-1-cx)/fx, y=(2*v-1-cy)/fy;
-        float depth=(float)Math.sqrt((d*d+dy*dy)/(1+x*x+y*y));
-        x=1000*(x-.26f*eyeOffset/depth);
-        y=1000*y+52+4*MathUtils.sin(4*s.clock);
-        if(Math.abs(x)>570||y< -212||y>460)return;
-        icon(disk,x,y,41,INK);
-        icon(ring,x,y,43,GOLD);
-        icon(paw,x,y,24,GOLD);
+    private static final Color DANGER = new Color(0xff937aff);
+    private static final String[] DOOR = {"Заперто", "Открыто", "Решено"};
+    private static final String[] NUMBER = {"1","2","3","4","5","6"};
+    private final int[] states=new int[6];
+    private final String[] reasons=new String[6];
+    private int cached=-1;
+    private String exitReason="", things="";
+
+    private void paragraph(String line,float x,float y,float size,float width,float height,Color color) {
+        if(line==null||line.length()==0)return;
+        CharSequence words=glyphs(line);
+        float scale=size/48;
+        do {
+            font.getData().setScale(scale);
+            layout.setText(font,words,color,width,Align.center,true);
+            scale*=.94f;
+        } while(layout.height>height&&scale>.28f);
+        font.draw(batch,layout,x-width*.5f,y+layout.height*.5f);
+    }
+
+    private void number(int value){
+        if(value<10)buffer.append('0');
+        buffer.append(value);
+    }
+    private StringBuilder stats(Quest s){
+        int t=(int)s.clock;
+        buffer.setLength(0);
+        buffer.append(s.cleared).append(" / 24    ·    ");
+        if(t>=3600){buffer.append(t/3600).append(':');}
+        number(t/60%60);buffer.append(':');number(t%60);
+        buffer.append("    ·    Пойман  ").append(s.misses);
+        return buffer;
+    }
+
+    private void progress(float x,String label,float fraction,float grip) {
+        icon(ring,x,-321,65,DIM);
+        for(int i=0;i<32*fraction;i++){
+            float a=i*.19635f;
+            icon(disk,x+27*(float)Math.sin(a),-321+27*(float)Math.cos(a),7,fraction>=1?MINT:GOLD);
+        }
+        if(grip>.15f)icon(paw,x,-321,28,GOLD);
+        else text(label,x,-321,22,29,MILK);
+    }
+
+    private void lock(float x,float y) {
+        icon(ring,x,y+4,16,GOLD);
+        batch.draw(square,x-9,y-9,18,13);
+        icon(disk,x,y-3,5,INK);
     }
 
     private void panel(Quest s) {
-        boolean song=s.room==3&&s.stage==1;
-        Color accent=s.canUse||s.doorOpen()?MINT:GOLD;
-        card(0,-317,690,146,INK,.89f);
-        icon(ring,-279,-317,89,DIM);
-        if(s.canUse||s.locked) {
-            icon(disk,-279,-317,77,accent);
-            if(s.canUse)text("A",-279,-317,42,58,INK);
-            else icon(paw,-279,-317,43,INK);
-        } else {
-            batch.setColor(accent);
-            batch.draw(pointer,-305,-343,26,26,52,52,1,1,-s.bearing()*MathUtils.radiansToDegrees);
-        }
+        cached=-1;
+        card(0,-319,682,114,INK,.83f);
+        progress(-292,"Л",s.wheelL,s.gripL);
+        progress(292,"П",s.wheelR,s.gripR);
+        buffer.setLength(0);
+        buffer.append(Quest.WINGS[s.room/7]).append("   ·   ").append(Quest.ROOMS[s.room]);
+        boolean done=s.status(s.room)==2;
+        if(done)buffer.append("   ·   Решено");
+        text(buffer,0,-288,24,493,done?MINT:GOLD);
+        text(stats(s),0,-320,23,487,s.alert>.6f?DANGER:MILK);
+        String line=s.messageTime>0?s.message:s.nearby;
+        if(line==null||line.isEmpty())line=s.strokes<5?"Курки по очереди    ·    A   Журнал":
+            "A   Журнал    ·    По кругу обеими руками для прыжка";
+        text(line,0,-351,22,501,LIGHT);
+    }
 
-        text(titles[s.room],48,-276,23,527,accent);
-        text(s.objective,48,-315,31,533,MILK);
-        if(song) {
-            for(int i=0;i<Quest.SONG.length;i++){
-                float x=48+(i-1.5f)*58;
-                boolean next=s.note==i;
-                icon(disk,x,-358,40,i<s.note?MINT:next?GOLD:DIM);
-                text(Quest.SONG[i]==0?"Л":"П",x,-358,23,32,i>s.note?MILK:INK);
+    // Looking towards the next wing: the farthest pair of doors goes on top.
+    private void journal(Quest s){
+        int first=s.room/7*7;
+        if(cached!=s.room){
+            for(int i=0;i<6;i++){
+                states[i]=s.status(first+i);
+                reasons[i]=states[i]==0?s.reason(first+i):DOOR[states[i]];
             }
-        } else if(s.canUse) {
-            text(s.action,48,-356,26,533,MINT);
-        } else if(s.messageTime>0) {
-            text(s.message,48,-356,23,533,MINT);
-        } else {
-            String hint=s.room==0&&s.strokes<5?"Нажимай курки по очереди  ·  Стик для поворота":
-                s.room==0&&s.strokes<12?"Сожми рукоятку, чтобы затормозить":
-                s.rolling?"X   Выключить вращение   ·   B   Заново":
-                "X   Включить вращение   ·   B   Заново";
-            text(hint,48,-356,22,533,LIGHT);
+            exitReason=first+13<Quest.ROOMS.length?Quest.WINGS[first/7+1]+"  ·  "+s.reason(first+13):"";
+            things=s.contents(s.room);
+            cached=s.room;
         }
+        card(0,-12,1040,654,INK,.97f);
+        text(Quest.WINGS[first/7],-242,265,34,468,GOLD);
+        text(stats(s),252,265,25,460,LIGHT);
+        if(first+13<Quest.ROOMS.length) {
+            paragraph(exitReason,-242,217,20,483,48,MILK);
+        }
+        card(-242,38,42,299,DIM,.58f);
+        if(s.room==first+6)icon(paw,-242,38,32,GOLD);
+        for(int i=0;i<6;i++){
+            float x=(i%2==0?-372:-112), y=-68+i/2*106;
+            int id=first+i, status=states[i];
+            Color tint=s.room==id?GOLD:status==2?MINT:status==0?LIGHT:MILK;
+            card(x,y,219,97,tint,s.room==id?.24f:.12f);
+            text(NUMBER[i],x-87,y+21,19,25,tint);
+            if(s.room==id)icon(paw,x-87,y-13,23,GOLD);
+            else if(status==2)icon(check,x-87,y-13,23,MINT);
+            else if(status==0)lock(x-87,y-13);
+            text(Quest.ROOMS[id],x+12,y+21,23,168,tint);
+            paragraph(reasons[i],x+12,y-16,19,163,43,status==2?MINT:LIGHT);
+        }
+        text(Quest.ROOMS[s.room],254,210,32,454,MILK);
+        paragraph(s.objective,254,147,27,446,72,GOLD);
+        paragraph(s.clue,254,56,23,445,92,MILK);
+        paragraph(s.detail,254,-43,22,446,89,LIGHT);
+        paragraph(things,254,-131,22,446,72,MINT);
+        text("Жёлтая лапка отмечает твоё место",-242,-147,20,448,GOLD);
+        text("Прыжок    ·    Обеими руками одновременно опиши по кругу за 3 секунды",0,-203,23,941,MILK);
+        text("Курки по очереди    ·    Стик для поворота    ·    Сожми рукоятку для торможения",0,-243,22,951,LIGHT);
+        text(s.rolling?"A   Закрыть      ·      B   Ко входу      ·      X   Выключить вращение":
+            "A   Закрыть      ·      B   Ко входу      ·      X   Включить вращение",0,-295,24,941,GOLD);
     }
 
     private void victory(Quest s) {
@@ -148,9 +222,7 @@ public final class HeadsetHud implements Disposable {
         icon(disk,0,-47,62,MINT);
         icon(check,0,-47,42,INK);
         text("Свобода!",0,-107,47,532,MILK);
-        buffer.setLength(0);
-        buffer.append("Взмахов лапками  ").append(s.strokes).append("    ·    Погонь  ").append(s.misses+1);
-        text(buffer,0,-158,25,525,LIGHT);
+        text(stats(s),0,-158,25,525,LIGHT);
         text("A   Сыграть ещё",0,-208,29,525,GOLD);
     }
 

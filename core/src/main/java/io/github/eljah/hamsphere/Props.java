@@ -1,173 +1,620 @@
 package io.github.eljah.hamsphere;
 
 import static io.github.eljah.hamsphere.Geo.*;
+import static io.github.eljah.hamsphere.House.*;
 import static com.badlogic.gdx.math.MathUtils.*;
 
-/** Props are authored at the same scale as the simulation, including the moving floor of the wagon. */
+/**
+ * The physical surfaces and the objects on them use House coordinates in metres.
+ * Only permanent fittings enter the static mesh. Switches, door leaves, the train,
+ * and every rolling object are updated from the same state as Physics.
+ */
 final class Props {
-    static final int gold=METAL|0xfec859,red=0xd53729,blue=0x2886b4,oak=WOOD|0xb97442, dark=WOOD|0x623926,white=0xffeed5,black=0x272630,steel=METAL|0x8492a1;
-    static void place(Geo g,float x,float y,float z,float yaw){g.push();g.move(x,y,z);g.ry(yaw);}
-    static void fixed(Geo g,int room){
-        if(room==0){
-            place(g,1.22f,0,-1.21f,0);
-            g.detail(32);g.cyl(0,.017f,0,.322f,.023f,CLOTH|0x16565d);
-            g.cyl(0,.033f,0,.291f,.012f,CLOTH|0xd7974c);g.cyl(0,.042f,0,.276f,.012f,CLOTH|0x238584);g.pop();
-        }else if(room==1){
-            place(g,0,.039f,1.15f,0);g.rx(10.11f);
-            for(int i=0;i<18;i++)g.box(0,0,-i*.18f,.56f,.032f,.072f,oak);
-            for(int i=-1;i<=1;i+=2){
-                g.box(.195f*i,.028f,-1.52f,.026f,.035f,3.22f,steel);
-                for(int j=2;j<17;j+=2){
-                    float h=.032f*j;
-                    g.box(.195f*i,-h*.5f-.012f,-.18f*j,.063f,h,.07f,dark);
-                }
+    private static final int BRASS=METAL|0xe5b05c, GOLD=METAL|0xffd776,
+        STEEL=METAL|0x81919a, IRON=METAL|0x344454, ENAMEL=0x18575c,
+        WALNUT=WOOD|0x6b3926, OAK=WOOD|0xbd7541, BIRCH=WOOD|0xe3af70,
+        INK=0x272331, IVORY=0xffefd0, LIT=GLOW|0x83ffd2, LOCKED=0xab4339;
+    private static final int[] PALETTE={0xb4513a,0x367888,0xd48d38,0x607253,0x85485b,0x3e567c};
+    private static final int[] KEYPAD={0xd9413f,0x347ed4,0xffbc27};
+    private static final int[] DIGITS={63,6,91,79,102,109,125};
+    private Props(){}
+
+    private static void at(Geo g,float x,float y,float z,float yaw){
+        g.push();g.move(x,y,z);if(yaw!=0)g.ry(yaw);
+    }
+    private static void face(Geo g,float x,float y,float z,float r,float d,int c){
+        g.push();g.move(x,y,z);g.rx(90);g.cyl(0,0,0,r,d,c);g.pop();
+    }
+    /** Seven raised enamel strokes, ordered clockwise from the top, then the crossbar. */
+    private static void digit(Geo g,int n,float x,float y,float z,float h,int c){
+        int mask=DIGITS[n];
+        for(int i=0;i<7;i++){
+            if((mask&(1<<i))==0)continue;
+            boolean bar=i==0||i==3||i==6;
+            float a=bar?0:(i<3?1:-1)*.246f;
+            float b=i==6?0:i==0?.45f:i==3?-.45f:i==1||i==5?.225f:-.225f;
+            g.box(x+a*h,y+b*h,z,bar?.53f*h:.121f*h,bar?.112f*h:.45f*h,.04f*h,c);
+        }
+    }
+
+    static void fixed(Geo g,Quest s){
+        Area a=s.area;
+        g.detail(12);
+        for(int i=0;i<a.surfaces.size();i++){
+            Surface floor=a.surfaces.get(i);
+            if(floor.type==WAGON)at(g,0,0,0,0);
+            else at(g,floor.x,floor.h,floor.z,0);
+            switch(floor.type){
+                case INCLINE: incline(g,floor);break;
+                case BOARD: seesaw(g,floor);break;
+                case WAGON: track(g);break;
+                case CABINET: wardrobe(g,floor);break;
+                default: pedestal(g,a,floor,i);
             }
             g.pop();
-            g.box(0,.30f,-2.05f,1.1f,.60f,.45f,oak);
-            place(g,0,.29f,-2.63f,0);g.rx(-21.43f);g.box(0,0,0,1.08f,.04f,1.705f,oak);
-            for(int i=-1;i<=1;i+=2)g.box(i*.50f,.055f,0,.049f,.134f,1.71f,red);
+        }
+        for(Piece socket:a.sockets)socket(g,socket);
+        if(a.code.length()>0)for(int i=0;i<3;i++){
+            at(g,a.keyX[i],0,a.keyZ[i],0);
+            g.detail(24);
+            g.cyl(0,.009f,0,.221f,.018f,IRON);
+            g.cyl(0,.018f,0,.212f,.010f,BRASS);
+            g.cyl(0,.022f,0,.193f,.007f,INK);
             g.pop();
-        }else if(room==2){
-            g.rod(-.43f,.118f,.16f,.43f,.118f,.16f,.115f,dark);
-            g.rod(-.431f,.118f,.16f,-.444f,.118f,.16f,.092f,oak);
-            g.box(.91f,.765f,-.22f,1.41f,.064f,.59f,0x418495|CLOTH);
-            for(int i=-1;i<=1;i+=2){
-                g.rod(.62f,.014f,-.22f+i*.21f,1.36f,.75f,-.22f+i*.21f,.028f,steel);
-                g.rod(.62f,.75f,-.22f+i*.21f,1.36f,.014f,-.22f+i*.21f,.028f,steel);
+        }
+        for(int i=0;i<House.CODES.length;i++)if(House.riddleSource(i)==s.room){
+            musicBox(g,i);
+        }
+        if(s.room==26)mouseHole(g);
+        g.detail(12);
+    }
+
+    static void moving(Geo g,Quest s){
+        Area a=s.area;
+        g.detail(10);
+        if(a.kind==0){
+            for(int id=s.room-6;id<s.room;id++){
+                int side=House.side(id);
+                at(g,side*2.60f,0,House.doorZ(id),-side*90);
+                doorway(g,s.status(id)>0,id%7+1,s.house.locks[id]);
+                g.pop();
             }
-            g.box(0,.014f,-1.98f,2.39f,.026f,1.31f,CLOTH|0x418495);
-            for(int j=-1;j<=1;j+=2)g.box(0,.029f,-1.98f+j*.56f,2.39f,.006f,.04f,CLOTH|white);
-        }else if(room==3){
-            g.cyl(1.15f,.031f,-.32f,.232f,.06f,dark);g.cyl(1.15f,.354f,-.32f,.034f,.68f,gold);
-            g.rod(.88f,.69f,-.32f,1.42f,.69f,-.32f,.028f,oak);
-            for(int i=-1;i<=1;i+=2){
-                g.cyl(i*.19f,.040f,.13f,.147f,.056f,gold);g.cyl(i*.19f,.081f,.13f,.134f,.036f,i==1?red:blue);
+            for(int step=-1;step<=1;step+=2){
+                at(g,0,0,-step*10,step==1?0:180);
+                doorway(g,s.house.unlocked(s.room+step*7),0,null);
+                g.pop();
             }
         }else{
-            g.box(0,1.02f,-3.18f,3.42f,2.02f,1.08f,dark);
-            for(int j=0;j<4;j++){
-                float x=(j-1.5f)*.84f;
-                g.box(x,1.04f,-2.62f,.822f,1.92f,.056f,oak);
-                for(int i=-1;i<=1;i+=2){
-                    g.box(x+.344f*i,1.05f,-2.58f,.043f,1.74f,.048f,dark);
-                    g.box(x,1.05f+.84f*i,-2.58f,.70f,.047f,.048f,dark);
-                }
-                g.ell(x+(j%2==0?.29f:-.29f),1,-2.525f,.031f,.085f,.04f,gold);
+            at(g,0,0,3.75f,180);
+            doorway(g,!s.free,0,null);
+            g.pop();
+            if(a.wagon!=null)train(g,a);
+            if(a.kind==SPRING){
+                Surface board=a.surfaces.get(0);
+                g.box(board.x,board.h+.002f,board.z+.347f,.46f,.003f,.022f,a.powered()?LIT:LOCKED);
             }
-            g.box(0,2.024f,-3.16f,3.53f,.072f,1.166f,dark);
-            g.rod(.84f,2.55f,-3,.84f,2.55f,-2.14f,.04f,steel);
-            g.rod(.84f,2.05f,-2.94f,.84f,2.55f,-2.94f,.04f,steel);
-            g.rod(.74f,2.55f,-2.14f,.94f,2.55f,-2.14f,.093f,gold);
-            g.box(-1.28f,.067f,3.628f,.37f,.134f,.04f,0x201722);
-            g.ell(-1.28f,.122f,3.628f,.185f,.132f,.024f,0x201722);
-            for(int i=0;i<5;i++)g.ell(-1.54f+i*.061f,.016f,3.02f+i*.095f,.022f,.016f,.032f,gold);
+            if(a.code.length()>0)for(int i=0;i<3;i++)pad(g,a,i,s.plate==i);
+            summit(g,a);
+        }
+        for(Piece p:a.sockets)if(p.placed){
+            g.detail(20);
+            g.cyl(p.tx,.036f,p.tz,.189f,.006f,LIT);
+            g.cyl(p.tx,.040f,p.tz,.162f,.004f,ENAMEL);
+        }
+        for(int i=0;i<s.count;i++){Piece p=s.active[i];piece(g,p,s.house.areas[p.origin]);}
+        at(g,s.petX,s.petY+.008f,s.petZ,s.petYaw*radiansToDegrees);
+        switch(s.danger.animal){
+            case Dangers.DOG: Animals.dog(g,s.clock,s.petSpeed);break;
+            case Dangers.RABBIT: Animals.rabbit(g,s.clock,s.petSpeed);break;
+            case Dangers.PARROT: Animals.parrot(g,s.clock,1);break;
+            case Dangers.CAT: Animals.cat(g,s.clock,s.petSpeed,s.danger.swipe);break;
+        }
+        g.pop();
+        g.detail(12);
+    }
+
+    /**
+     * Local +Z faces the room. The hinge is outside the usable 1.22 m aperture.
+     * Every opened leaf swings away from the player, never into a crossing path.
+     */
+    private static void doorway(Geo g,boolean open,int number,Piece lock){
+        g.detail(10);
+        int color=open?LIT:lock==null?LOCKED:COLORS[lock.kind];
+        if(number!=0){
+            // The upper sign can be read from the opposite end of the wing.
+            g.box(0,2.46f,.052f,.42f,.29f,.06f,WALNUT);
+            g.box(0,2.46f,.086f,.366f,.254f,.022f,BRASS);
+            g.box(0,2.46f,.101f,.332f,.227f,.015f,ENAMEL);
+            digit(g,number,0,2.46f,.115f,.177f,IVORY);
+            // Duplicate at eye level to avoid having to look straight up.
+            g.box(.735f,.314f,.094f,.19f,.264f,.027f,BRASS);
+            g.box(.735f,.314f,.113f,.164f,.236f,.017f,INK);
+            digit(g,number,.735f,.314f,.129f,.146f,IVORY);
+        }
+        g.box(0,.008f,.076f,1.23f,.014f,.12f,OAK);
+        g.box(0,.016f,.128f,1.13f,.004f,.015f,color);
+        at(g,-.643f,0,-.015f,open?96:0);
+        g.box(.643f,1.094f,0,1.282f,2.188f,.069f,WOOD|0x9d5a36);
+        for(int i=0;i<2;i++){
+            float y=.56f+1.07f*i;
+            g.box(.643f,y,.044f,1.02f,.85f,.032f,WALNUT);
+            g.box(.643f,y,.066f,.964f,.792f,.026f,WOOD|0xba7445);
+            g.box(.643f,y,.081f,.882f,.704f,.018f,WOOD|0x995837);
+        }
+        face(g,1.20f,1.088f,.05f,.056f,.036f,BRASS);
+        g.rod(1.2f,1.088f,.07f,1.2f,1.088f,.135f,.021f,BRASS);
+        g.rod(1.2f,1.088f,.133f,1.035f,1.088f,.133f,.022f,GOLD);
+        if(!open){
+            // A real padlock with a recessed keyway. Its enamel matches the floor socket.
+            for(int i=-1;i<=1;i+=2)g.box(.643f+i*.081f,.441f,.121f,.037f,.128f,.038f,BRASS);
+            g.box(.643f,.498f,.121f,.185f,.036f,.038f,GOLD);
+            g.box(.643f,.307f,.123f,.274f,.22f,.057f,BRASS);
+            g.box(.643f,.307f,.158f,.234f,.182f,.022f,color);
+            face(g,.643f,.335f,.174f,.032f,.015f,INK);
+            g.box(.643f,.291f,.177f,.033f,.077f,.01f,INK);
+        }
+        g.pop();
+    }
+
+    private static void mouseHole(Geo g){
+        at(g,-1.25f,0,3.61f,180);
+        // The opening is only tall enough for the unprotected hamster.
+        g.detail(24);
+        face(g,0,.10f,.012f,.142f,.03f,WALNUT);
+        g.box(0,.052f,.012f,.282f,.103f,.028f,WALNUT);
+        face(g,0,.094f,.033f,.113f,.021f,0x130f1a);
+        g.box(0,.049f,.034f,.226f,.098f,.021f,0x130f1a);
+        g.box(0,.006f,.114f,.226f,.012f,.137f,WOOD|0x4e3025);
+        for(int i=0;i<6;i++){
+            float x=.018f*sin(i*3.7f),z=.155f+.071f*i;
+            g.detail(8);g.ell(x,.017f,z,.011f,.01f,.021f,0xd8a153);
+            g.ell(x,.019f,z,.003f,.009f,.018f,0xffecb8);
+        }
+        g.pop();
+    }
+
+    private static void incline(Geo g,Surface p){
+        float w=p.w,d=p.d,h=p.h,rise=p.delta;
+        // Triangular sides and a separate thin tread. Its centre line evaluates
+        // to Surface.top(z) along the full length, including the leading lip.
+        for(int side=-1;side<=1;side+=2){
+            float x=side*(w*.5f-.004f);
+            g.tri(x,-h,d*.5f,x,rise-h,-d*.5f,x,-h,-d*.5f,WALNUT);
+        }
+        g.box(0,rise*.5f-h,-d*.5f+.004f,w,rise,.008f,WALNUT);
+        g.move(0,rise*.5f,0);g.rx(atan2(rise,d)*radiansToDegrees);
+        float len=(float)Math.sqrt(d*d+rise*rise);
+        g.box(0,-.005f,0,w,.01f,len,BIRCH);
+        for(int i=0;i<22;i++){
+            float z=(i-10.5f)*len/22;
+            g.box(0,.0005f,z,w-.045f,.001f,len/22-.006f,(i%2==0)?OAK:WOOD|0xc88753);
+        }
+        for(int side=-1;side<=1;side+=2)g.box(side*(w*.5f-.021f),.001f,0,.026f,.002f,len,BRASS);
+    }
+
+    private static void pedestal(Geo g,Area a,Surface p,int index){
+        float w=p.w,d=p.d,h=p.h;
+        int accent=PALETTE[(a.id+index)%PALETTE.length];
+        if(a.kind==BRIDGE){
+            // Cross-braced supports under individually cut boards.
+            for(int side=-1;side<=1;side+=2){
+                for(int i=-1;i<=1;i+=2)g.box(i*(w*.5f-.076f),-h*.5f,side*(d*.5f-.059f),.081f,h,.072f,WALNUT);
+                g.push();g.move(0,-h*.5f,side*(d*.5f-.072f));
+                g.rz(side*atan2(h-.08f,w-.125f)*radiansToDegrees);
+                g.box(0,0,0,(float)Math.sqrt(sq(w-.125f)+sq(h-.08f)),.054f,.05f,OAK);g.pop();
+                g.box(side*(w*.5f-.078f),-.078f,0,.084f,.08f,d,WALNUT);
+            }
+            for(int i=0;i<5;i++){
+                float z=(i-2)*d/5;
+                g.box(0,-.026f,z,w,.052f,d/5-.004f,i%2==0?BIRCH:OAK);
+                for(int side=-1;side<=1;side+=2)g.cyl(side*(w*.5f-.074f),-.002f,z,.009f,.006f,IRON);
+            }
+        }else if(a.id==10||a.id==14){
+            // Bound books, including gilt rules and the edge of each page block.
+            int n=Math.max(1,(int)(h/.105f));
+            float t=h/n;
+            for(int k=0;k<n;k++){
+                float y=-h+t*k;
+                int c=PALETTE[(index+k+2)%6];
+                g.box(0,y+t*.5f,-.017f,w-.022f,t-.008f,d-.036f,IVORY);
+                g.box(0,y+.006f,0,w,.012f,d,c|CLOTH);
+                g.box(0,y+t-.006f,0,w,.012f,d,c|CLOTH);
+                g.box(0,y+t*.5f,d*.5f-.02f,w,t,.04f,c|CLOTH);
+                for(int side=-1;side<=1;side+=2){
+                    g.box(side*(w*.5f-.062f),y+t*.5f,d*.5f,.014f,t*.94f,.005f,BRASS);
+                }
+            }
+        }else{
+            // Chests and drawers with lipped lids and fitted handles.
+            int body=a.id==0?WOOD|0x864129:a.kind==STAIR||a.kind==CLOSET?CLOTH|accent:OAK;
+            g.box(0,-h*.5f,0,w-.023f,h-.022f,d-.024f,body);
+            g.box(0,-h+.018f,0,w,.036f,d,WALNUT);
+            g.box(0,-.048f,0,w-.008f,.018f,d-.008f,BRASS);
+            g.box(0,-.021f,0,w,.042f,d,a.id==0?WALNUT:BIRCH);
+            int n=Math.max(1,(int)(h/.285f));
+            float height=(h-.08f)/n;
+            for(int i=0;i<n;i++){
+                float y=-.056f-(i+.5f)*height;
+                g.box(0,y,d*.5f-.008f,w-.079f,height-.014f,.013f,body);
+                if(a.id==0){
+                    g.box(0,y+.027f,d*.5f,.117f,.113f,.023f,BRASS);
+                    g.box(0,y+.041f,d*.5f+.013f,.055f,.076f,.02f,IRON);
+                }else{
+                    for(int side=-1;side<=1;side+=2)
+                        g.box(side*.092f,y,d*.5f+.008f,.02f,.038f,.03f,BRASS);
+                    g.box(0,y,d*.5f+.028f,.203f,.019f,.021f,GOLD);
+                }
+            }
+            for(int side=-1;side<=1;side+=2){
+                g.box(side*(w*.5f-.024f),-h*.5f,d*.5f-.007f,.035f,h-.061f,.015f,BRASS);
+                g.box(side*(w*.5f-.05f),-.003f,0,.036f,.008f,d-.028f,body);
+            }
         }
         g.detail(12);
     }
-    static void moving(Geo g,Quest s){
-        float time=s.clock,t=s.t,bob=.023f*sin(time*3.4f);int stage=s.stage;
-        if(s.room<4){
-            place(g,-.5f,0,-3.735f,s.door*98);
-            g.box(.50f,1.076f,0,1,2.15f,.068f,WOOD|0x905036);
-            for(int i=0;i<2;i++){
-                float h=.57f+i*1.02f;
-                g.box(.50f,h,.04f,.76f,.855f,.026f,dark);
-                g.box(.50f,h,.061f,.69f,.774f,.024f,WOOD|0xab7045);
-            }
-            g.ell(.891f,1.031f,.082f,.062f,.062f,.062f,gold);g.pop();
-        }
-        if(s.room==0){
-            place(g,s.petX,.013f,s.petZ,s.petYaw*radiansToDegrees);Animals.dog(g,time,s.petSpeed);g.pop();
-            place(g,s.toyX,.123f+(stage==1?.16f*Math.abs(sin(t*8))*Math.max(0,1-t*.68f):stage>1?.038f:0),s.toyZ,24);
-            g.rx((s.toyZ-1.89f)*520);g.rz(-23);g.detail(28);g.ell(0,0,0,.11f,.11f,.11f,0xf12b22);
-            g.cyl(0,0,0,.1105f,.018f,white);g.cyl(0,.002f,0,.112f,.006f,gold);g.detail(12);g.pop();
-            if(stage==2){place(g,1.22f,.405f+bob,-1.21f,time*100);key(g);g.pop();}
-        }else if(s.room==1){
-            place(g,s.petX,.015f,s.petZ,s.petYaw*radiansToDegrees);Animals.rabbit(g,time,s.petSpeed);g.pop();
-            if(stage==0){
-                place(g,-1.23f,.133f+bob,1.69f,time*60);g.rz(48);g.cone(0,0,0,.007f,.057f,.21f,0xff6a14);
-                for(int j=-1;j<=1;j++)g.rod(0,.096f,0,j*.041f,.192f,0,.014f,0x578834);g.pop();
-            }
-            float u=s.train();
-            place(g,0,.087f+.533f*u,1.15f-2.99f*u,0);
-            g.rx(10.11f);
-            g.box(0,-.012f,0,.50f,.046f,.56f,blue);
+
+    private static void wardrobe(Geo g,Surface p){
+        float w=p.w,d=p.d,h=p.h;
+        g.box(0,-h*.5f,-.028f,w-.044f,h-.06f,d-.056f,WALNUT);
+        for(int j=0;j<4;j++){
+            float x=(j-1.5f)*w/4,z=d*.5f;
+            g.box(x,-h*.5f,z-.04f,w*.25f-.016f,h-.133f,.05f,OAK);
             for(int i=-1;i<=1;i+=2){
-                g.box(i*.24f,.063f,0,.029f,.155f,.56f,blue);
-                for(int j=0;j<4;j++){
-                    float z=.17f-.29f*j;
-                    g.rod(i*.19f,-.023f,z,i*.268f,-.023f,z,.064f,black);
-                    g.rod(i*.264f,-.023f,z,i*.279f,-.023f,z,.043f,red);
+                g.box(x+.35f*i,-h*.5f,z-.012f,.042f,h-.28f,.029f,WALNUT);
+                g.box(x,-h*.5f+.87f*i,z-.012f,.706f,.043f,.028f,WALNUT);
+            }
+            g.box(x,-1.15f,z-.012f,.68f,.041f,.026f,WALNUT);
+            g.ell(x+(j%2==0?.29f:-.29f),-1,z+.007f,.031f,.085f,.039f,GOLD);
+        }
+        g.box(0,-.036f,0,w,.072f,d,WALNUT);
+        g.box(0,-.086f,0,w-.02f,.032f,d-.02f,BRASS);
+        g.box(0,-h+.05f,0,w,.1f,d,WALNUT);
+    }
+
+    // A narrow funicular. The rails flank the usable deck, leaving its centre
+    // open when it rises or rolls away. Track ends are fixed in world space.
+    private static void track(Geo g){
+        g.detail(8);
+        for(int side=-1;side<=1;side+=2){
+            float x=side*.457f;
+            g.rod(x,.017f,1.11f,x,.927f,-1.37f,.014f,STEEL);
+            g.rod(x,.009f,1.11f,x,.919f,-1.37f,.019f,IRON);
+            for(int j=0;j<11;j++){
+                float u=j*.10f,z=1.11f-2.48f*u,h=.016f+.91f*u;
+                g.box(x,h-.031f,z,.107f,.024f,.071f,OAK);
+                if(j>0&&j%2==0){
+                    g.box(x,(h-.04f)*.5f,z,.042f,h-.04f,.043f,WALNUT);
+                    g.box(x,.025f,z,.091f,.05f,.094f,IRON);
+                    g.rod(x,h-.065f,z,x,.015f,z+.27f,.016f,OAK);
                 }
             }
-            g.box(0,.03f,-.578f,.466f,.064f,.552f,red);
-            g.rod(0,.156f,-.444f,0,.156f,-.844f,.132f,0x23585c);
-            g.box(0,.179f,-.405f,.342f,.278f,.16f,red);
-            g.box(0,.329f,-.405f,.39f,.046f,.236f,black);
-            g.cyl(0,.295f,-.751f,.048f,.186f,black);g.cyl(0,.386f,-.751f,.067f,.036f,gold);
-            g.box(0,.19f,-.313f,.214f,.152f,.025f,0xffbd69|GLOW);g.pop();
-            if(stage<4){place(g,0,.901f+bob,-1.84f,0);bow(g);g.pop();}
-        }else if(s.room==2){
-            place(g,0,.255f,.16f,0);g.rx(stage==0?15:stage==1?15-40*Quest.smooth((t-1.18f)/.14f):-17);
-            g.box(0,0,0,.55f,.043f,1.59f,oak);g.box(0,.023f,.52f,.47f,.007f,.29f,red);g.pop();
-            float f=stage<1?0:stage>1?1:Quest.smooth((t-.91f)/.41f);
-            place(g,.277f-f*.27f,.803f-f*.74f,-.317f,0);g.rz(f*17);
-            g.box(0,.025f,0,.284f,.052f,.177f,steel);g.box(0,.089f,0,.246f,.088f,.152f,white);
-            g.rod(-.084f,.11f,0,-.048f,.193f,0,.021f,blue);g.rod(-.048f,.193f,0,.089f,.19f,0,.024f,blue);
-            g.rod(.089f,.19f,0,.089f,.11f,0,.021f,blue);g.pop();
-            place(g,.79f,.80f,-.2f,-103);Animals.cat(g,time,0,stage==1?Quest.smooth((t-.48f)/.5f):0);g.pop();
-            if(stage==1){place(g,.09f,.57f,.36f,40*sin(t*14));bow(g);g.pop();}
-            if(stage==3){place(g,-.84f,.184f+bob,-2.17f,time*90);bell(g);g.pop();}
-        }else if(s.room==3){
-            float f=stage==2?Quest.smooth(t/1.65f):stage>2?1:0;
-            place(g,1.15f-2.27f*f,.717f+.44f*sin(f*PI)-.69f*f,-.32f-1.41f*f,-48+f*81);
-            Animals.parrot(g,time,stage==2?Quest.smooth(f/.06f)*(1-Quest.smooth((f-.84f)/.16f)):0);g.pop();
-            if(stage==1){place(g,0,.159f+bob,.16f,time*90);bell(g);g.pop();}
-            if(stage==2){place(g,1.15f-2.09f*f,.796f-.59f*f+bob,-.32f-1.23f*f,time*56);feather(g);g.pop();}
+        }
+    }
+
+    private static void train(Geo g,Area a){
+        Surface p=a.wagon;
+        at(g,p.x,p.h,p.z,0);
+        g.detail(10);
+        g.box(0,-.014f,0,p.w,.020f,p.d,ENAMEL);
+        for(int i=-3;i<=3;i++)g.box(i*p.w/7,-.004f,0,p.w/7-.004f,.008f,p.d,i%2==0?BIRCH:OAK);
+        for(int side=-1;side<=1;side+=2){
+            g.box(.405f*side,-.007f,0,.03f,.014f,p.d,BRASS);
+            g.box(0,-.001f,side*(p.d*.5f-.016f),.73f,.004f,.023f,IRON);
+            // The centre wheels ride the incline while the passenger platform stays level.
+            float x=side*.455f;
+            g.rod(x-.052f,.037f,0,x+.052f,.037f,0,.045f,IRON);
+            g.rod(x-.054f,.037f,0,x+.054f,.037f,0,.033f,LOCKED);
+            g.rod(x-.056f,.037f,0,x+.056f,.037f,0,.011f,BRASS);
+        }
+        // Offset engine so the player can roll off the forward edge of the deck.
+        g.move(.55f*a.flip,.008f,.012f);
+        g.box(0,.074f,0,.232f,.047f,.584f,LOCKED);
+        g.rod(0,.176f,.147f,0,.176f,-.255f,.097f,ENAMEL);
+        for(int i=0;i<3;i++){
+            float z=-.241f+i*.156f;
+            face(g,0,.176f,z,.10f,.013f,BRASS);
+        }
+        g.cyl(0,.322f,-.164f,.039f,.122f,IRON);
+        g.cone(0,.396f,-.164f,.039f,.059f,.046f,IRON);
+        g.cyl(0,.420f,-.164f,.063f,.013f,BRASS);
+        g.box(0,.173f,.189f,.212f,.14f,.198f,LOCKED);
+        for(int x=-1;x<=1;x+=2)for(int z=-1;z<=1;z+=2)
+            g.box(.096f*x,.29f,.181f+.084f*z,.023f,.175f,.023f,LOCKED);
+        g.box(0,.38f,.18f,.279f,.029f,.256f,IRON);
+        g.box(0,.398f,.18f,.25f,.01f,.25f,BRASS);
+        face(g,0,.18f,.296f,.054f,.022f,BRASS);
+        face(g,0,.18f,.313f,.039f,.016f,a.powered()?LIT:LOCKED);
+        for(int side=-1;side<=1;side+=2){
+            float x=side*.105f;
+            for(int j=-1;j<=1;j++){
+                float z=j*.189f;
+                g.rod(x-.023f,.059f,z,x+.023f,.059f,z,.062f,INK);
+                g.rod(x-.025f,.059f,z,x+.025f,.059f,z,.046f,0xd6372c);
+                g.rod(x-.027f,.059f,z,x+.027f,.059f,z,.015f,GOLD);
+            }
+            g.box(x*1.282f,.06f+.024f*sin(p.z*17),.024f*cos(p.z*17),.012f,.014f,.408f,STEEL);
+        }
+        g.pop();
+    }
+
+    private static void seesaw(Geo g,Surface p){
+        float w=p.w,d=p.d;
+        g.box(0,-.016f,0,w,.016f,d,WOOD|0x9e562d);
+        for(int i=-2;i<=2;i++)g.box(i*w/5,-.004f,0,w/5-.006f,.008f,d-.01f,i%2==0?OAK:BIRCH);
+        // Exposed end grain of the fulcrum and coiled launch springs.
+        g.detail(10);
+        for(int i=-1;i<=1;i+=2){
+            float x=i*w*.5f;
+            g.rod(x,0,0,x+.078f*i,0,0,.056f,WALNUT);
+            g.rod(x+.079f*i,0,0,x+.084f*i,0,0,.046f,BIRCH);
+            g.rod(x+.085f*i,0,0,x+.09f*i,0,0,.021f,OAK);
+            g.detail(6);
+            for(int j=0;j<40;j++){
+                float a=j*PI2/8,b=(j+1)*PI2/8;
+                g.rod(x+.029f*i+.024f*cos(a),.012f+.024f*sin(a),.068f+j*.007f,
+                      x+.029f*i+.024f*cos(b),.012f+.024f*sin(b),.075f+j*.007f,.005f,BRASS);
+            }
+        }
+        g.box(0,-.001f,0,.51f,.004f,.57f,CLOTH|LOCKED);
+        for(int j=0;j<3;j++)for(int side=-1;side<=1;side+=2){
+            at(g,.088f*side,.001f,-.166f+.152f*j,-side*33);
+            g.box(0,0,0,.229f,.004f,.036f,IVORY);g.pop();
+        }
+    }
+
+    private static void summit(Geo g,Area a){
+        Surface top=a.summit;
+        int color=a.reached?LIT:GOLD;
+        at(g,top.x,top.h,top.z+top.d*.244f,0);
+        g.detail(16);
+        g.cyl(0,.003f,0,.158f,.006f,BRASS);
+        g.cyl(0,.007f,0,.142f,.004f,ENAMEL);
+        for(int i=0;i<10;i++){
+            float a0=i*PI/5,a1=(i+1)*PI/5,r=i%2==0?.124f:.059f;
+            float s=.183f-r;
+            g.tri(0,.010f,0,r*sin(a0),.010f,-r*cos(a0),s*sin(a1),.010f,-s*cos(a1),color);
+        }
+        // Inlaid strip on the vertical face, visible before reaching the top.
+        g.box(0,-.022f,top.d*.256f+.004f,top.w*.72f,.019f,.009f,color);
+        g.pop();
+    }
+
+    private static void musicBox(Geo g,int room){
+        String code=House.CODES[room];
+        at(g,House.riddleX(room),0,-3.45f,0);
+        g.detail(16);
+        g.cyl(0,.018f,0,.125f,.036f,WALNUT);
+        g.cone(0,.048f,0,.103f,.050f,.038f,BRASS);
+        g.cyl(0,.181f,0,.023f,.241f,BRASS);
+        g.cyl(0,.248f,0,.04f,.028f,GOLD);
+        g.box(0,.359f,0,.548f,.236f,.067f,WALNUT);
+        g.box(0,.359f,.035f,.513f,.204f,.016f,BRASS);
+        g.box(0,.359f,.046f,.493f,.184f,.016f,ENAMEL);
+        // Brass winding key, room number and the complete left-to-right tune.
+        g.rod(.269f,.359f,0,.318f,.359f,0,.012f,BRASS);
+        for(int i=-1;i<=1;i+=2)g.ell(.321f,.359f+i*.025f,0,.009f,.035f,.026f,GOLD);
+        digit(g,room%7+1,0,.413f,.059f,.055f,IVORY);
+        for(int i=0;i<code.length();i++){
+            float x=(i-(code.length()-1)*.5f)*.078f;
+            face(g,x,.326f,.06f,.036f,.013f,BRASS);
+            face(g,x,.326f,.071f,.030f,.012f,KEYPAD[code.charAt(i)-'0']|GLOW);
+            face(g,x-.008f,.335f,.078f,.006f,.003f,IVORY);
+        }
+        g.pop();
+    }
+
+    private static void pad(Geo g,Area a,int i,boolean down){
+        at(g,a.keyX[i],down?.023f:.034f,a.keyZ[i],0);
+        g.detail(20);
+        g.cyl(0,0,0,.183f,.011f,KEYPAD[i]);
+        int c=a.tuned()?LIT:IVORY;
+        if(i==0){
+            g.detail(8);
+            for(int j=0;j<5;j++){
+                float t=j*PI2/5;
+                g.cyl(.061f*sin(t),.008f,.061f*cos(t),.047f,.004f,c);
+            }
+            g.cyl(0,.011f,0,.034f,.004f,INK);
+        }else if(i==1){
+            for(int j=-1;j<=1;j+=2)for(int k=-2;k<=2;k++){
+                at(g,.044f*k,.009f,.034f*j+.015f*sin(k*PI*.5f),-24*cos(k*PI*.5f));
+                g.box(0,0,0,.05f,.004f,.017f,c);g.pop();
+            }
         }else{
-            float y=s.lift()*2.01f;
-            if(stage<3){
-                g.cyl(.84f,.032f+y,-2.14f,.365f,.055f,oak);
-                for(int i=-1;i<=1;i+=2){
-                    g.rod(.84f+i*.33f,y+.042f,-2.14f,.84f,2.55f,-2.14f,.008f,dark);
-                    g.box(.84f+i*.31f,.105f+y,-2.14f,.041f,.156f,.42f,oak);
-                }
-                g.rod(.84f,2.55f,-2.14f,1.24f,2.55f,-2.14f,.011f,dark);
-                g.rod(1.24f,2.55f,-2.14f,1.24f,.29f,-1.74f,.011f,dark);
-                if(stage>=1){place(g,1.24f,.272f+bob,-1.74f,78*sin(t*8));feather(g);g.pop();}
+            g.cyl(0,.009f,0,.064f,.004f,c);
+            for(int k=0;k<8;k++){
+                g.ry(45);g.box(.10f,.009f,0,.036f,.004f,.018f,c);
             }
-            place(g,s.petX,.01f,s.petZ,stage==1?27:s.petYaw*radiansToDegrees);Animals.cat(g,time,s.petSpeed,stage==1?.56f+.44f*sin(9*t):0);g.pop();
-            if(s.free){
-                for(int i=-1;i<=1;i+=2){
-                    place(g,s.toyX+i*.28f,.032f,s.toyZ-.25f,i*16);
-                    for(int j=0;j<16;j++){
-                        float a=j*PI/16,b=(j+1)*PI/16;
-                        g.rod(.145f*cos(a),.145f*sin(a),0,.145f*cos(b),.145f*sin(b),0,.007f,0x92c5c9);
+        }
+        g.pop();
+    }
+
+    private static void socket(Geo g,Piece p){
+        at(g,p.tx,0,p.tz,0);
+        g.detail(24);
+        g.cyl(0,.011f,0,.203f,.022f,IRON);
+        g.cyl(0,.022f,0,.194f,.008f,BRASS);
+        g.cyl(0,.027f,0,.184f,.007f,COLORS[p.kind]|GLOW);
+        g.cyl(0,.031f,0,.132f,.004f,INK);
+        // Raised crest repeats the outline of the required object.
+        at(g,0,.035f,0,0);
+        int color=COLORS[p.kind];
+        g.detail(12);
+        switch(p.kind){
+            case RED:
+                g.cyl(0,0,0,.103f,.005f,color);
+                g.box(0,.004f,0,.197f,.004f,.022f,IVORY);
+                break;
+            case CYAN:
+                g.box(0,0,0,.139f,.004f,.096f,color);
+                for(int i=-1;i<=1;i+=2)g.box(i*.078f,0,0,.025f,.005f,.158f,color);
+                for(int i=-2;i<=2;i++)g.box(i*.021f,.004f,0,.007f,.004f,.094f,IVORY);
+                break;
+            case SUN:
+                g.cyl(0,0,0,.078f,.005f,color);
+                for(int j=0;j<10;j++){g.ry(36);g.box(.09f,0,0,.038f,.005f,.037f,color);}
+                g.cyl(0,.004f,0,.032f,.004f,INK);
+                break;
+            case LIME:
+                g.box(0,0,0,.126f,.004f,.162f,color);
+                for(int i=-1;i<=1;i+=2)g.box(0,.004f,i*.049f,.147f,.004f,.015f,IVORY);
+                break;
+            case VIOLET:
+                for(int i=0;i<4;i++){
+                    g.tri(0,.005f,0,.109f,0,0,0,0,.109f,i%2==0?color:0xd193ff);g.ry(90);
+                }
+                break;
+            case CORAL:
+                g.box(0,0,.026f,.177f,.005f,.092f,color);
+                g.box(0,0,-.078f,.118f,.005f,.026f,color);
+                for(int i=-1;i<=1;i+=2)g.box(.046f*i,0,-.04f,.024f,.005f,.066f,color);
+                break;
+            case INDIGO:
+                g.cyl(0,0,0,.078f,.004f,color);
+                g.ry(32);g.box(0,.004f,0,.242f,.004f,.023f,IVORY);
+                break;
+            case SNOW:
+                g.cyl(0,0,0,.086f,.004f,color);
+                g.cyl(.014f,.004f,.008f,.057f,.004f,0xa4bdc2);
+                g.cyl(-.015f,.008f,-.021f,.024f,.004f,0xffffff);
+                break;
+        }
+        g.pop();
+        g.detail(6);
+        for(int i=0;i<8;i++){
+            g.ry(45);g.cyl(.19f,.026f,0,.008f,.009f,STEEL);
+        }
+        if(p.dest!=p.origin){
+            at(g,0,.032f,.159f,0);g.rx(-90);
+            route(g,p,.035f);g.pop();
+        }
+        g.pop();
+    }
+
+    /** Destination mark cast into the component and repeated on its matching cup. */
+    private static void route(Geo g,Piece p,float r){
+        int n=p.door>=0?p.door%7+1:House.hallId(p.dest)?0:p.dest%7+1;
+        g.detail(12);
+        face(g,0,0,0,r,r*.16f,BRASS);
+        face(g,0,0,r*.09f,r*.83f,r*.09f,ENAMEL);
+        if(n>0)digit(g,n,0,0,r*.16f,r*1.22f,IVORY);
+        else{
+            face(g,0,r*.11f,r*.15f,r*.47f,r*.06f,GOLD);
+            g.box(0,-.22f*r,.15f*r,.95f*r,.68f*r,.071f*r,GOLD);
+            face(g,0,r*.11f,r*.19f,r*.26f,r*.05f,ENAMEL);
+            g.box(0,-.22f*r,.19f*r,.52f*r,.71f*r,.059f*r,ENAMEL);
+        }
+    }
+
+    private static void piece(Geo g,Piece p,Area source){
+        // Axis follows the velocity heading. Roll is integrated by Physics only in contact.
+        at(g,p.x,p.y,p.z,p.placed?0:-p.axis*radiansToDegrees);
+        g.scale(p.r,p.r,p.r);
+        // Show the gear teeth and serial number to the approaching player.
+        // As the gear travels, align its axle with the direction of rolling.
+        if(p.kind==SUN)g.ry(p.placed?77f:77f*Math.max(0,1-Math.abs(p.roll)*.55f));
+        if(!p.placed)g.rx(p.roll*radiansToDegrees);
+        g.detail(16);
+        int color=COLORS[p.kind];
+        float emblem=.965f;
+        switch(p.kind){
+            case RED:
+                g.detail(24);
+                g.ell(0,0,0,1,1,1,color);
+                g.cyl(0,0,0,1.008f,.14f,IVORY);
+                g.cyl(0,0,0,1.014f,.046f,GOLD);
+                g.cyl(0,.984f,0,.21f,.033f,0xb2201d);
+                emblem=1.012f;
+                break;
+            case CYAN:
+                g.push();g.rz(90);
+                g.cyl(0,0,0,.665f,1.34f,color|CLOTH);
+                for(int i=-4;i<=4;i++)
+                    g.cyl(0,i*.137f,0,.692f,.082f,(i%2==0?0x0d95a9:0x61d5da)|CLOTH);
+                for(int side=-1;side<=1;side+=2){
+                    g.cyl(0,side*.678f,0,.96f,.133f,color);
+                    g.cyl(0,side*.746f,0,.819f,.046f,0x9fe6d8);
+                    g.cyl(0,side*.78f,0,.28f,.077f,BRASS);
+                    g.cyl(0,side*.831f,0,.16f,.05f,INK);
+                }
+                g.pop();emblem=.695f;
+                break;
+            case SUN:
+                g.push();g.rz(90);
+                g.cyl(0,0,0,.815f,.66f,color|METAL);
+                for(int i=0;i<12;i++){g.ry(30);g.box(.865f,0,0,.249f,.621f,.219f,color|METAL);}
+                for(int side=-1;side<=1;side+=2){
+                    g.cyl(0,side*.36f,0,.614f,.071f,IRON);
+                    g.cyl(0,side*.42f,0,.345f,.116f,GOLD);
+                    g.cyl(0,side*.51f,0,.189f,.085f,INK);
+                    for(int j=0;j<6;j++){
+                        g.ry(60);g.box(.456f,side*.411f,0,.25f,.065f,.10f,color);
                     }
-                    g.pop();
                 }
+                g.pop();g.ry(90);emblem=.556f;
+                break;
+            case LIME:
+                g.cone(0,-.433f,0,.684f,.874f,.866f,color|WOOD);
+                g.cone(0,.433f,0,.874f,.684f,.866f,color|WOOD);
+                for(int side=-1;side<=1;side+=2){
+                    g.cyl(0,side*.903f,0,.703f,.12f,WOOD|0xbce460);
+                    g.cyl(0,side*.601f,0,.781f,.103f,IRON);
+                    g.cyl(0,side*.604f,0,.788f,.032f,BRASS);
+                }
+                g.cyl(0,.969f,0,.506f,.033f,WOOD|0x718c39);
+                emblem=.872f;break;
+            case VIOLET:
+                // Alternating gemstone facets with a narrow equatorial girdle.
+                for(int j=0;j<8;j++){
+                    int c=j%2==0?0xcc94ff:0x994ac8;
+                    float x=.676f;
+                    g.tri(0,.99f,0,.956f,.04f,0,x,.04f,-x,c);
+                    g.tri(0,-.99f,0,.956f,-.04f,0,x,-.04f,-x,j%2==0?color:0x813bae);
+                    g.ry(45);
+                }
+                g.detail(8);g.cyl(0,0,0,.966f,.08f,0xe2b2ff);
+                emblem=.966f;break;
+            case CORAL:
+                if(source.kind==SPRING && source.drive==p){
+                    // Heavy miniature iron. The wide dark sole and hollow handle
+                    // echo the counterweight engraved in the orange socket.
+                    g.box(0,-.798f,0,1.44f,.234f,1.22f,IRON);
+                    g.box(0,-.609f,0,1.385f,.15f,1.185f,STEEL);
+                    g.box(0,-.245f,0,1.305f,.601f,1.152f,color);
+                    for(int side=-1;side<=1;side+=2)
+                        g.rod(side*.458f,0,0,side*.395f,.645f,0,.114f,IRON);
+                    g.rod(-.495f,.665f,0,.495f,.665f,0,.163f,WOOD|0xda6727);
+                    g.cyl(0,.127f,0,.199f,.192f,BRASS);
+                    emblem=.577f;
+                }else{
+                    g.cone(0,-.272f,0,.88f,.636f,1.336f,color|METAL);
+                    g.cyl(0,-.933f,0,.893f,.115f,IRON);
+                    g.cyl(0,.394f,0,.648f,.098f,GOLD);
+                    for(int i=-1;i<=1;i+=2)g.box(i*.337f,.625f,0,.169f,.445f,.16f,IRON);
+                    g.box(0,.845f,0,.846f,.18f,.159f,IRON);
+                    emblem=.764f;
+                }
+                break;
+            case INDIGO:
+                g.ell(0,0,0,.775f,.775f,.775f,color);
+                g.push();g.rz(28);
+                g.cyl(0,0,0,1.014f,.084f,BRASS);
+                g.cyl(0,0,0,1.021f,.027f,IVORY);
+                for(int side=-1;side<=1;side+=2)g.cyl(0,.802f*side,0,.181f,.281f,BRASS);
+                g.pop();emblem=1.021f;
+                break;
+            case SNOW:
+                g.detail(20);
+                g.ell(0,0,0,1,1,1,color|METAL);
+                g.ell(-.33f,.368f,.846f,.196f,.159f,.062f,GLOW|0xffffff);
+                g.ell(-.036f,.579f,.801f,.069f,.061f,.039f,0xffffff);
+                emblem=1;break;
+        }
+        if(p.dest!=p.origin){
+            for(int side=-1;side<=1;side+=2){
+                at(g,0,0,side*emblem,side<0?180:0);route(g,p,.352f);g.pop();
             }
         }
-    }
-    static void key(Geo g){
-        for(int i=-1;i<=1;i+=2){
-            g.ell(i*.043f,.068f,0,.054f,.053f,.017f,gold);
-            g.ell(i*.047f,.071f,0,.026f,.025f,.019f,dark);
-        }
-        g.box(0,-.035f,0,.032f,.17f,.034f,gold);g.box(.024f,-.102f,0,.059f,.038f,.035f,gold);
-    }
-    static void bow(Geo g){
-        for(int i=-1;i<=1;i+=2){
-            g.ell(.05f*i,0,0,.057f,.039f,.022f,red);g.rod(0,0,0,.044f*i,-.105f,0,.014f,red);
-        }
-        g.ell(0,0,0,.028f,.026f,.026f,gold);
-    }
-    static void bell(Geo g){
-        g.cone(0,0,0,.086f,.034f,.126f,gold);g.ell(0,-.067f,0,.024f,.025f,.024f,dark);
-        g.cyl(0,-.061f,0,.092f,.016f,gold);g.ell(0,.07f,0,.025f,.022f,.025f,gold);
-    }
-    static void feather(Geo g){
-        g.rz(-28);g.ell(0,0,0,.047f,.134f,.012f,0x12afb6);
-        g.box(0,-.018f,.012f,.008f,.23f,.006f,white);g.ell(0,.081f,0,.031f,.06f,.016f,red);
+        g.pop();
     }
 }

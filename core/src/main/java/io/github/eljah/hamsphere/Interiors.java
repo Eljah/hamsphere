@@ -3,7 +3,7 @@ package io.github.eljah.hamsphere;
 import static java.lang.Math.*;
 import static io.github.eljah.hamsphere.Geo.*;
 
-/** Five interiors, in metres. A placed prop's front faces local +Z. */
+/** Twenty-four rooms and four wings, in metres. A placed prop's front faces local +Z. */
 public final class Interiors {
     private static final int OAK=WOOD|0xb66f3d, WALNUT=WOOD|0x6e3925, DARK=WOOD|0x44221f;
     private static final int BRASS=METAL|0xdba752, IRON=METAL|0x343437, PEWTER=METAL|0x99a4a3;
@@ -12,42 +12,72 @@ public final class Interiors {
     private static final int JADE=CLOTH|0x306b63, WINE=CLOTH|0x9d3e36, OCHRE=CLOTH|0xe59e42;
     private static final int NAVY=CLOTH|0x334767, SKY=CLOTH|0x70a7b0;
     private static final int[] BOOKS={0x8a3136,0xdbaa54,0x285d64,0x44272a,0xb0603d,0x567775,0x42506b,0xc9805a};
-    private static final int[] WALLS={0xd1c397,0xb9d5db,0xdde2ca,0x839991,0xd7b2a7};
-    private static final int[] PANELS={0x697c69,0x7397a4,0x8cbbb3,0x744736,0x957481};
-    private static final int[] DRAPES={JADE,WINE,SKY,OCHRE,NAVY};
+    // Each row corresponds to a wing, including its connecting hall.
+    private static final int[] WALLS={
+        0xd1c397,0xb9d5db,0xdde2ca,0x839991,0xf2d5a8,0xc2836c,0xf2d7ae,
+        0xe4b782,0xb5bfa5,0xe0ebbf,0xb59c78,0xb9dbe0,0xe8c26c,0xd6e9dc,
+        0xe3dccc,0xd0a4ae,0x6a8a89,0xddc69c,0xb7d6df,0xeed9b4,0x9daaad,
+        0x448d95,0xe4bd94,0x71363d,0x31415c,0xbfb5b1,0xd7b2a7,0x3a506a};
+    private static final int[] PANELS={
+        0x697c69,0x7397a4,0x8cbbb3,0x744736,0x4f9182,0x70352f,0x7e402e,
+        0x843a35,0x846047,0x48796b,0x54352e,0x428893,0x4094a6,0x498e86,
+        0xa38465,0x7a485e,0x4a3535,0x707c85,0x426787,0x916244,0x475769,
+        0x264e67,0x855742,0x461c2b,0x25243a,0x735652,0x957481,0x263447};
+    private static final int[] DRAPES={
+        JADE,WINE,SKY,OCHRE,JADE,WINE,WINE, WINE,NAVY,LINEN,WINE,SKY,JADE,JADE,
+        LINEN,JADE,OCHRE,NAVY,WINE,WINE,OCHRE, SKY,WINE,WINE,NAVY,OCHRE,NAVY,NAVY};
     private static final int[] SIDES={-1,1};
 
-    // AABB footprints (x,z,width,depth) of furniture below paw height.
+    // Solid columns (x,z,width,depth,top). Raised fittings overlap their bases.
     private static final float[][][] BLOCKS={
-        { {-2.64f,-3f,.55f,.55f}, {-2.65f,-.65f,1.02f,2.48f}, {-2.7f,1.04f,.37f,.37f},
-          {-2.58f,2.46f,.99f,1.05f}, {2.58f,-3.35f,1.22f,.78f},
-          {2.89f,-.49f,.64f,2.36f}, {2.63f,1.74f,.98f,1.10f}, {2.86f,3.17f,.56f,.56f} },
-        { {-2.62f,-3.22f,1.04f,.68f}, {-2.82f,-.7f,.64f,1.50f}, {-2.47f,.54f,.52f,.50f},
-          {-2.67f,2.36f,.94f,1.17f}, {2.61f,-1.88f,1.08f,2.12f},
-          {2.92f,1.23f,.54f,1.80f}, {2.61f,2.9f,.76f,.76f} },
-        { {-2.76f,-2.66f,.75f,.73f}, {-2.78f,-.95f,.72f,2.6f}, {-2.55f,1.1f,.72f,.56f},
-          {-2.89f,2.68f,.55f,1.47f}, {2.90f,-2.3f,.57f,1.60f}, {2.69f,.80f,.61f,.62f},
-          {2.8f,2.58f,.74f,1.49f} },
-        { {-2.69f,-3.08f,.50f,.5f}, {-2.81f,-.78f,.76f,1.94f}, {-2.30f,-.71f,.58f,.57f},
-          {-2.63f,1.2f,.66f,.66f}, {-2.62f,2.78f,.9f,.85f}, {2.94f,-.10f,.51f,6.53f} },
-        { {-2.64f,-2.15f,1.07f,2.10f}, {-2.87f,-.68f,.61f,.62f}, {-2.62f,1.23f,.72f,.48f},
-          {-2.70f,2.97f,.64f,.64f}, {2.74f,-2.68f,.72f,.76f}, {2.88f,-.58f,.6f,1.78f},
-          {2.55f,1.66f,.91f,.91f}, {2.88f,3f,.55f,.55f} }
+        { {-2.64f,-3f,.55f,.55f,1.63f}, {-2.65f,-.65f,1.02f,2.48f,.46f},
+          {-2.94f,-.65f,.27f,2.05f,.97f}, {-2.65f,-1.77f,.93f,.21f,.77f}, {-2.65f,.47f,.93f,.21f,.77f},
+          {-2.7f,1.04f,.37f,.37f,1.60f}, {-2.58f,2.46f,.99f,1.05f,.35f}, {-2.82f,2.68f,.45f,.43f,.95f},
+          {2.58f,-3.35f,1.22f,.78f,1.038f}, {2.89f,-.49f,.64f,2.36f,.52f},
+          {2.89f,-.49f,.54f,.924f,1.118f}, {2.87f,-1.51f,.28f,.253f,.984f}, {2.87f,.53f,.28f,.253f,.984f},
+          {2.63f,1.74f,.98f,1.10f,.36f}, {2.95f,1.84f,.30f,.75f,.99f}, {2.86f,3.17f,.56f,.56f,1.82f} },
+        { {-2.62f,-3.22f,.96f,.68f,.96f}, {-2.84f,-3.22f,.33f,.33f,1.412f},
+          {-2.82f,-.7f,.64f,1.50f,.61f}, {-2.47f,.54f,.52f,.50f,.688f},
+          {-2.67f,2.36f,.94f,1.17f,.506f}, {-2.67f,2.36f,.16f,.71f,1.12f},
+          {2.61f,-1.88f,1.08f,2.12f,1.78f}, {2.92f,1.23f,.54f,1.80f,1.063f},
+          {2.92f,.704f,.35f,.35f,1.547f}, {2.61f,2.9f,.76f,.76f,.485f}, {2.61f,2.9f,.29f,.66f,.955f} },
+        { {-2.76f,-2.66f,.75f,.73f,1.81f}, {-2.78f,-.95f,.72f,2.6f,.854f},
+          {-2.55f,1.1f,.72f,.56f,.466f}, {-2.89f,2.68f,.55f,1.47f,2.164f},
+          {2.90f,-2.3f,.57f,1.60f,.873f}, {2.69f,.80f,.61f,.62f,.466f}, {2.8f,2.58f,.74f,1.49f,.858f} },
+        { {-2.69f,-3.08f,.50f,.5f,1.63f}, {-2.81f,-.78f,.76f,1.94f,.79f},
+          {-2.88f,-1.443f,.36f,.36f,1.282f}, {-2.30f,-.71f,.58f,.57f,.406f}, {-2.08f,-.75f,.13f,.48f,1.06f},
+          {-2.63f,1.2f,.66f,.66f,1.21f}, {-2.62f,2.78f,.9f,.85f,.733f}, {2.94f,-.10f,.51f,6.53f,2.557f} },
+        { {-2.64f,-2.15f,1.07f,2.10f,.596f}, {-2.64f,-3.14f,1.07f,.12f,1.29f}, {-2.64f,-2.84f,.87f,.39f,.853f},
+          {-2.87f,-.68f,.61f,.62f,.544f}, {-2.84f,-.77f,.34f,.34f,.95f}, {-2.62f,1.23f,.72f,.48f,.466f},
+          {-2.70f,2.97f,.64f,.64f,1.63f}, {2.74f,-2.68f,.72f,.76f,.608f}, {2.72f,-2.68f,.34f,.34f,1.04f},
+          {2.88f,-.58f,.6f,1.78f,.868f}, {2.55f,1.66f,.91f,.91f,.328f}, {2.89f,1.65f,.22f,.74f,.889f},
+          {2.88f,3f,.55f,.55f,1.77f} }
     };
 
-    public static float[][] obstacles(int room) { return BLOCKS[room]; }
+    public static float[][] obstacles(int room) {
+        if(room<4) return BLOCKS[room];
+        if(room==26) return BLOCKS[4];
+        return RoomPlans.blocks[room];
+    }
 
     public static void build(Geo g,int room) {
         Interiors home=new Interiors(g,room);
         g.push();
         g.detail(10);
-        home.shell();
+        if(room%7==6) home.corridor();
+        else home.shell();
         switch(room) {
             case 0: home.living(); break;
             case 1: home.nursery(); break;
             case 2: home.laundry(); break;
             case 3: home.study(); break;
-            case 4: home.bedroom(); break;
+            case 26: home.bedroom(); break;
+            default:
+                for(RoomPlans.Placement piece:RoomPlans.plan[room]) {
+                    home.at(piece.x,0,piece.z,piece.yaw);
+                    home.furniture(piece.type);
+                    home.end();
+                }
         }
         g.detail(12);
         g.pop();
@@ -84,62 +114,69 @@ public final class Interiors {
         FurnitureKit.draw(g,data,(float)w,(float)h,(float)d,colors);
     }
 
+    private boolean tiled() { return room==2 || room==4 || room==9 || room==11 || room==13 || room==21; }
+
     private void shell() {
-        b(0,-.067,0,6.6,.134,7.6,room==2?TILE|0xcbd8d2:FLOOR|0xc78853);
-        b(0,3.16,0,6.6,.12,7.6,0xfff1dc);
+        b(0,-.067,0,6.6,.134,7.6,tiled()?TILE|0xd4dfd8:FLOOR|((room/7)%2==0?0xc78853:0xad7248));
+        b(0,3.16,0,6.6,.12,7.6,room==24?0x263055:0xfff1dc);
         at(3.25,0,0,-90); wall(7.5); end();
-        at(-3.25,0,-.85,90); window(); end();
+        at(-3.25,0,-.85,90);
+        if(room==23) { at(-.85,0,0,0); wall(7.5); end(); }
+        else window();
+        end();
         at(0,0,3.75,180);
-        for(int i:SIDES) { at(i*1.875,0,0,0); wall(2.75); end(); }
-        casing(true);
+        for(int s:SIDES) { at(s*1.95,0,0,0); wall(2.60); end(); }
+        casing();
         end();
         at(0,0,-3.75,0);
-        if(room==4) wall(6.5);
-        else {
-            for(int i:SIDES) { at(i*1.875,0,0,0); wall(2.75); end(); }
-            casing(false);
-            // Diffuse light and a strip of floor beyond the open doorway.
-            b(0,1.3,-1.75,3.8,3,.1,GLOW|0xffeec5);
-            b(0,-.04,-.95,3.8,.08,1.9,FLOOR|0xeeaf74);
-            for(int i:SIDES) b(i*.56,1.1,-.90,.12,2.2,1.80,0xf0d3ac);
-            b(0,2.26,-.90,1,.12,1.80,IVORY);
-        }
-        if(room!=4) {
-            at(-1.23,1.98,.054,0);
-            if(room==1) sailboat(); else clock();
-            end();
-            at(1.30,1.98,.054,0);
-            if(room==0) flowerPrint();
-            else if(room==2) ventilator();
-            else painting(1.04,.80);
-            end();
-            for(int i:SIDES) {
-                at(i*.78,1.48,.06,0);
-                b(0,0,0,.1,.14,.03,IVORY);
-                b(0,.01,.018,.066,.078,.018,0xc8bdab);
-                end();
-            }
+        wall(6.5);
+        switch(room) {
+            case 0:
+                at(-1.23,1.98,.054,0); clock(); end();
+                at(1.30,1.98,.054,0); flowerPrint(); end();
+                break;
+            case 1: case 12: case 22:
+                at(0,1.99,.054,0); sailboat(); end();
+                for(int i:SIDES) {
+                    at(i*1.21,1.82,.054,0); g.scale(.65f,.65f,1); flowerPrint(); end();
+                }
+                break;
+            case 2: case 4: case 8: case 11: case 18:
+                at(-1.32,1.95,.054,0); clock(); end();
+                at(1.27,2.03,.054,0); ventilator(); end();
+                break;
+            case 5: case 16: case 23:
+                stageBackdrop(); break;
+            case 24: starChart(); break;
+            case 26: break; // wardrobe fills the far wall
+            case 14: case 15:
+                at(0,1.94,.051,0); flowerPrint(); end();
+                for(int i:SIDES) { at(i*1.07,1.94,.053,0); painting(.86,.72); end(); }
+                break;
+            default:
+                at(0,1.92,.054,0); painting(1.74,1.058); end();
+                for(int s:SIDES) { at(1.44*s,1.81,.045,0); sconce(); end(); }
         }
         end();
-        if(room==2 || room==3) {
+        if(room==2 || room==3 || room==4 || room==9 || room==18) {
             at(.12,2.74,0,0);
             kit(FurnitureKit.ceilingFan,1.24,.36,1.43,BRASS,LAMP,WALNUT);
             end();
-        } else pendant();
-        if(room!=2) rug();
+        } else if(room!=24 && room!=23) pendant();
+        if(!tiled() && room!=8 && room!=14 && room!=18 && room!=22) rug();
     }
 
     /** Recessed painted panelling with stepped skirting and cornice. */
     private void wall(double w) {
         b(0,1.55,-.06,w,3.1,.12,WALL|WALLS[room]);
-        int panel=(room==2?TILE:WOOD)|PANELS[room];
+        int panel=(tiled()?TILE:WOOD)|PANELS[room];
         b(0,.47,.011,w,.94,.022,panel);
         int n=(int)round(w/.63);
         for(int i=0;i<n;i++) {
             double slot=w/n;
             at(slot*(i+.5)-w/2,0,0,0);
             b(-slot/2+.025,.49,.027,.046,.79,.018,panel);
-            if(room!=2) {
+            if(!tiled()) {
                 for(int s:SIDES) {
                     b(.024+s*(slot/2-.064),.50,.024,.012,.606,.016,panel);
                     b(.024,.50+s*.3,.024,slot-.12,.014,.016,panel);
@@ -157,33 +194,28 @@ public final class Interiors {
         b(0,3.074,.066,w,.059,.132,TRIM);
     }
 
-    private void casing(boolean shut) {
-        b(0,2.65,-.06,1,.90,.12,WALL|WALLS[room]);
+    private void casing() {
+        // Door leaf, signs, interaction and locks live in the quest layer.
+        int wood=room%7==6 && room/7==3 ? WALNUT : TRIM;
+        b(0,2.65,-.06,1.3,.90,.12,WALL|WALLS[room]);
         for(int i:SIDES) {
-            b(i*.554,1.16,.044,.108,2.32,.088,TRIM);
-            b(i*.583,1.16,.092,.018,2.32,.018,TRIM);
-            b(i*.557,.12,.052,.128,.24,.104,TRIM);
+            b(i*.704,1.16,.044,.108,2.32,.088,wood);
+            b(i*.733,1.16,.092,.018,2.32,.018,wood);
+            b(i*.714,.12,.052,.128,.24,.104,wood);
         }
-        b(0,2.263,.051,1.25,.126,.102,TRIM);
-        b(0,2.331,.066,1.32,.04,.132,TRIM);
-        b(0,2.975,.024,1,.057,.048,TRIM);
-        b(0,3.02,.038,1,.049,.076,TRIM);
-        b(0,3.074,.066,1,.059,.132,TRIM);
-        if(shut) {
-            b(0,1.10,-.03,1,2.2,.06,OAK);
-            for(int i:SIDES) for(int j:SIDES) {
-                at(i*.229,1.12+j*.51,.016,0);
-                b(0,0,0,.38,.89,.028,WALNUT);
-                b(0,0,.015,.35,.86,.018,OAK);
-                b(0,0,.03,.31,.82,.017,OAK);
-                end();
-            }
-            b(.437,1.015,.048,.064,.2,.022,BRASS);
-            rod(.438,1.04,.052,.438,1.04,.114,.018,BRASS);
-            rod(.438,1.04,.114,.31,1.04,.114,.015,BRASS);
-            rod(-.26,1.56,.072,-.07,1.56,.072,.019,BRASS);
-            b(-.16,1.56,.051,.28,.08,.018,WALNUT);
+        b(0,2.263,.051,1.55,.126,.102,wood);
+        b(0,2.331,.066,1.62,.04,.132,wood);
+        b(0,2.975,.024,1.3,.057,.048,TRIM);
+        b(0,3.02,.038,1.3,.049,.076,TRIM);
+        b(0,3.074,.066,1.3,.059,.132,TRIM);
+        // The recess widens behind the jamb so a fully opened leaf fits at 96 degrees.
+        b(0,1.1,-1.65,1.85,2.24,.08,GLOW|0xffedbd);
+        b(0,-.041,-.83,1.85,.078,1.66,FLOOR|0xe8ab79);
+        for(int s:SIDES) {
+            b(s*.94,1.1,-.83,.104,2.2,1.66,0xf0d3ac);
+            b(s*.867,.062,-.83,.052,.124,1.64,TRIM);
         }
+        b(0,2.25,-.83,1.85,.10,1.66,IVORY);
     }
 
     private void window() {
@@ -225,7 +257,24 @@ public final class Interiors {
             end();
         }
         // Exterior set back from the mullions. No opaque pane casts a shadow into the room.
-        b(0,4,-8,80,60,.12,GLOW|0xc2e3f3);
+        b(0,4,-8,80,60,.12,GLOW|(room==24?0x263361:0xc2e3f3));
+        if(room==24) {
+            g.detail(6);
+            for(int i=0;i<128;i++) {
+                double u=12.1*sin(i*1.435),v=4.41+3.47*sin(i*5.361);
+                double r=(i%6==0)?.036:.014;
+                e(u,v,-7.69,r,r,r,GLOW|0xf0eac8);
+            }
+            for(int j=-14;j<=14;j++) {
+                double y=1.18+.568*sin(15.6*j);
+                b(.884*j,y-2,-6.49,.95,4,.24,GLOW|0x1c2843);
+                for(int k=0;k<3;k++) b(.884*j+.255*(k-1),y-.331,-6.344,.126,.193,.042,LAMP);
+            }
+            g.detail(22);
+            rod(-.56,3.65,-7.69,-.56,3.65,-7.61,.531,GLOW|0xffefb9);
+            g.detail(10);
+            return;
+        }
         b(0,.02,-5,50,1.16,.11,GLOW|0x87b77c);
         g.detail(8);
         for(int j=-9;j<=9;j++) {
@@ -243,7 +292,7 @@ public final class Interiors {
         rod(0,3.08,0,0,2.67,0,.009,IRON);
         tube(0,2.68,0,.041,.111,BRASS);
         g.detail(24);
-        taper(0,2.56,0,.334,.13,.183,room==1?SKY:JADE);
+        taper(0,2.56,0,.334,.13,.183,room==1?SKY:DRAPES[room]);
         tube(0,2.465,0,.337,.017,BRASS);
         e(0,2.453,0,.237,.102,.237,LAMP);
         tube(0,2.352,0,.039,.02,BRASS);
@@ -298,10 +347,10 @@ public final class Interiors {
     }
 
     private void rug() {
-        boolean runner=room==1 || room==4;
+        boolean runner=room==1 || room==15 || room==25 || room==26;
         at(runner?-.97:0,0,room==0?.28:0,0);
         double w=runner?.75:1.685,d=runner?2.35:2.17;
-        int edge=room==4?NAVY:WINE,field=room==1?SKY:room==4?WINE:NAVY;
+        int edge=room==26?NAVY:room/7==1?JADE:WINE,field=room==1?SKY:room==26?WINE:room/7==2?JADE:NAVY;
         b(0,.004,0,2*w,.008,2*d,edge);
         for(int s:SIDES) {
             for(int j=0;j<2;j++) {
@@ -602,7 +651,7 @@ public final class Interiors {
 
     private void nursery() {
         at(-2.62,0,-3.22,0);
-        chest(1.04,.96,.68,3,2,TRIM);
+        chest(.96,.96,.68,3,2,TRIM);
         at(.205,.96,.063,24); toyCar(0xbf372f); end();
         at(-.217,.96,0,8); bulbLamp(.452); end();
         end();
@@ -950,5 +999,683 @@ public final class Interiors {
         at(2.88,0,3,0); kit(FurnitureKit.coatRackStanding,.53,1.77,.53,OAK); end();
         at(-2.553,1.864,-3.699,0); painting(.948,.81); end();
         at(-3.184,1.655,2.36,90); clock(); end();
+    }
+    // Hall walls use the same 1.3 m doorway module as each room.
+    private void corridor() {
+        int wing=room/7, field=DRAPES[room];
+        b(0,-.05,0,5.3,.1,20.12,wing==1?TILE|0xc2dbd9:FLOOR|0xac7549);
+        b(0,3.15,0,5.3,.1,20.12,wing==3?0x314364:IVORY);
+        for(int side:SIDES) {
+            at(0,0,side*10,side<0?0:180);
+            for(int s:SIDES) { at(s*1.625,0,0,0); wall(1.95); end(); }
+            casing();
+            end();
+            at(side*2.60,0,0,-90*side);
+            for(int j=-1;j<=1;j++) { at(j*6.6,0,0,0); casing(); end(); }
+            for(int i:SIDES) {
+                at(i*8.625,0,0,0); wall(2.75); end();
+                at(i*3.30,0,0,0); wall(5.3); end();
+                at(i*8.6,1.86,.037,0); sconce(); end();
+                for(int s:SIDES) {
+                    at(3.3*i+2.19*s,1.88,.037,0); sconce(); end();
+                }
+                at(3.30*i,1.84,.046,0);
+                if(wing==1) {
+                    b(0,0,.01,3.35,1.55,.031,TRIM);
+                    b(0,0,.036,3.26,1.46,.024,GLOW|0xbce4ea);
+                    for(int j=-3;j<=3;j++) b(j*.409,0,.06,.04,1.51,.048,TRIM);
+                    b(0,0,.059,3.31,.043,.051,TRIM);
+                    b(0,-.8,.09,3.48,.053,.236,TRIM);
+                } else if(wing==2) {
+                    painting(1.63,1.08);
+                    at(-1.39,0,0,0); sailboat(); end();
+                    at(1.39,0,0,0); flowerPrint(); end();
+                } else if(wing==3) {
+                    for(int j=-1;j<=1;j++) {
+                        at(j*.922,0,0,0); moon(j); end();
+                    }
+                } else {
+                    if(i*side>0) painting(1.83,1.13);
+                    else { g.scale(1.33f,1.33f,1); clock(); }
+                }
+                end();
+            }
+            end();
+        }
+        b(0,.003,0,1.986,.006,19.63,field);
+        int rim=wing==2?NAVY:LINEN;
+        for(int i:SIDES) {
+            b(i*.944,.0068,0,.049,.0015,19.54,rim);
+            b(i*.75,.0068,0,.023,.0015,19.54,rim);
+            for(int j=-38;j<=38;j++) diamond(.843*i,.25*j,.058,.10,.008,rim);
+        }
+        for(int j=-7;j<=7;j++) {
+            diamond(0,j*1.32,.461,.579,.0074,rim);
+            diamond(0,j*1.32,.418,.53,.0084,field);
+            diamond(0,j*1.32,.115,.155,.0094,rim);
+        }
+        g.detail(10);
+        for(int j=-2;j<=2;j++) {
+            at(0,0,j*3.3,0);
+            b(0,3.047,0,5.07,.096,.20,wing==3?WALNUT:TRIM);
+            if(wing==0) {
+                tube(0,2.875,0,.019,.33,BRASS);
+                tube(0,2.69,0,.252,.04,BRASS);
+                for(int n=0;n<6;n++) {
+                    at(0,0,0,n*60);
+                    rod(.14,2.68,0,.38,2.59,0,.016,BRASS);
+                    e(.38,2.631,0,.08,.113,.08,LAMP);
+                    end();
+                }
+            } else if(wing==1) {
+                b(0,2.91,0,2.83,.061,.747,TRIM);
+                b(0,2.872,0,2.75,.014,.65,GLOW|0xfff6d8);
+                for(int n=-2;n<=2;n++) b(n*.47,2.85,0,.041,.044,.685,TRIM);
+            } else if(wing==2) {
+                for(int s:SIDES) {
+                    rod(s*.66,2.77,0,s*.66,3.04,0,.017,IRON);
+                    b(s*.66,2.724,0,.947,.111,.166,IRON);
+                    for(int n=-1;n<=1;n++) {
+                        at(.66*s+.31*n,2.678,0,0); g.rz(38*s);
+                        tube(0,-.081,0,.068,.163,IRON);
+                        tube(0,-.166,0,.054,.011,LAMP);
+                        end();
+                    }
+                }
+            } else {
+                tube(0,2.868,0,.014,.295,BRASS);
+                taper(0,2.668,0,.19,.041,.12,BRASS);
+                e(0,2.542,0,.166,.15,.166,GLOW|0xffc780);
+                tube(0,2.434,0,.124,.017,BRASS);
+            }
+            end();
+        }
+    }
+
+    private void sconce() {
+        b(0,0,0,.084,.31,.056,BRASS);
+        rod(0,-.08,.027,0,-.08,.18,.016,BRASS);
+        tube(0,-.054,.18,.071,.06,BRASS);
+        e(0,.048,.18,.093,.122,.093,LAMP);
+    }
+
+    private void moon(int phase) {
+        b(0,0,0,.76,.88,.064,BRASS);
+        b(0,0,.043,.704,.824,.034,0x15223d);
+        rod(0,0,.063,0,0,.076,.221,GLOW|0xfbe5bc);
+        if(phase!=0) rod(.131*phase,0,.078,.131*phase,0,.092,.219,0x15223d);
+    }
+
+    private void starChart() {
+        b(0,1.839,.045,3.22,1.645,.067,BRASS);
+        b(0,1.839,.087,3.131,1.55,.045,0x172440);
+        g.detail(7);
+        for(int i=0;i<115;i++) {
+            double x=sin(i*13.25)*1.48,y=cos(i*6.087)*.711;
+            double r=i%7==0?.018:.007;
+            e(x,1.839+y,.12,r,r,.007,LAMP);
+            e(x*1.9,3.087,y*4.1,.023,.01,.023,GLOW|0x9cbaf1);
+        }
+        for(int i=1;i<7;i++) {
+            rod(-1.12+.34*(i-1),1.78+.271*sin((i-1)*1.41),.13,
+                -1.12+.34*i,1.78+.271*sin(i*1.41),.13,.008,BRASS);
+        }
+        g.detail(10);
+    }
+
+    private void stageBackdrop() {
+        if(room==5) {
+            for(int j=-2;j<=2;j++) b(0,1.797+.138*j,.055,3.13,.014,.025,WALNUT);
+            for(int j=0;j<8;j++) {
+                double x=-1.26+.35*j,y=1.728+.069*((j*5)%7-2);
+                e(x,y,.091,.094,.062,.029,INK);
+                b(x+.082,y+.228,.091,.023,.455,.035,INK);
+            }
+        } else if(room==16) {
+            for(int i=-1;i<=1;i++) {
+                at(i*1.05,1.877,.046,0);
+                if(i==0) sailboat(); else if(i<0) flowerPrint(); else painting(.846,.618);
+                end();
+            }
+        } else {
+            b(0,1.632,.06,3.6,2.071,.065,INK);
+            b(0,1.632,.101,3.436,1.94,.021,GLOW|0xf6e9cd);
+            for(int i:SIDES) for(int j=0;j<7;j++) tube(i*(1.799+.202*j),1.562,.176,.118,2.885,WINE);
+            for(int i=0;i<28;i++) {
+                double x=-1.58+.117*i;
+                for(int s:SIDES) b(x,1.63+.886*s,.117,.079,.078,.013,INK);
+            }
+            for(int i=-1;i<=1;i++) {
+                at(i*.86,1.64,.133,0); g.scale(.83f,.83f,.83f);
+                if(i==0) sailboat(); else if(i<0) flowerPrint(); else painting(.805,.685);
+                end();
+            }
+        }
+    }
+    /** A piece is drawn once in its local frame, in the footprint specified by the plan. */
+    private void furniture(RoomPlans.Item item) {
+        double w=item.width,d=item.depth;
+        g.detail(10);
+        switch(item) {
+            case FLOORLAMP: bulbLamp(1.68); break;
+            case TREE: tallPlant(); break;
+            case GLOBE: globe(); break;
+            case SOFA: sofa(); break;
+            case BED: g.ry(-90); bed(); break;
+            case BOOKSHELF: library(room%4); break;
+            case BASKET: basket(); break;
+            case CHAIR:
+                kit(FurnitureKit.loungeChairRelax,w,.98,d,BRASS,room==23?WINE:DRAPES[room],WALNUT);
+                break;
+            case WORKSTOOL: case DINER:
+                table(.413,.457,.399,WALNUT);
+                at(0,.485,0,0); seat(.452,.076,.442,DRAPES[room]); end();
+                if(item==RoomPlans.Item.DINER) {
+                    for(int s:SIDES) b(s*.193,.675,-.209,.039,.611,.044,WALNUT);
+                    for(int i=0;i<3;i++) b(0,.697+i*.119,-.209,.386,.075,.043,WALNUT);
+                }
+                break;
+            case NIGHT:
+                chest(w,.58,d,2,1,WALNUT); at(0,.58,.032,0); bulbLamp(.468); end(); break;
+            case BUREAU:
+                chest(w,.871,d,3,2,OAK);
+                at(.473,.871,.017,0); bookStack(4); end();
+                at(-.364,.871,0,0); kit(FurnitureKit.plantSmall3,.209,.337,.182,0xc78541,0x628943); end();
+                break;
+            case RACK: kit(FurnitureKit.coatRackStanding,w,1.802,d,WALNUT); break;
+            case SPEAKER: kit(FurnitureKit.speaker,w,1.209,d,DARK,IRON); break;
+            case TV:
+                chest(w,.558,d,1,3,WALNUT);
+                at(0,.558,0,0); kit(FurnitureKit.televisionVintage,1.072,.744,.592,METAL|0x365164,OAK,IRON,INK);
+                for(int s:SIDES) rod(0,.70,0,s*.286,1.068,0,.007,PEWTER);
+                end(); break;
+            case RECORDS:
+                openStorage(w,.721,d,1,WALNUT);
+                for(int i=0;i<27;i++) {
+                    b(-.534+.039*i,.296,.067,.036,.446,.46,BOOKS[i%8]);
+                    b(-.534+.039*i,.416,.3,.035,.066,.011,IVORY);
+                }
+                b(0,.788,0,w-.13,.099,d-.09,OAK);
+                tube(-.175,.848,.021,.225,.023,INK);
+                tube(-.175,.865,.021,.072,.011,0xd6703a);
+                rod(.262,.916,-.141,-.023,.899,.064,.014,PEWTER);
+                tube(.262,.874,-.141,.031,.088,IRON);
+                break;
+            case DESK: case ATLAS:
+                table(w,.801,d,WALNUT);
+                at(w*.29,.801,.074,0); bookStack(4); end();
+                if(item==RoomPlans.Item.ATLAS) {
+                    at(-.362,.801,0,0); g.scale(.636f,.636f,.636f); globe(); end();
+                } else {
+                    at(-.616,.801,0,0); bulbLamp(.492); end();
+                    b(0,.808,.058,.472,.01,.382,LINEN);
+                    rod(.041,.827,-.063,.227,.827,.078,.009,INK);
+                }
+                break;
+            case HALL_VASE:
+                b(0,.336,0,.293,.672,.297,WALNUT);
+                for(int i=0;i<2;i++) b(0,.039+i*.647,0,.395,.076,.401,OAK);
+                tube(0,.759,0,.119,.068,BRASS);
+                e(0,.949,0,.167,.212,.164,room==27?0x7995b8:0x318478);
+                taper(0,1.165,0,.072,.112,.162,BRASS);
+                blossoms(1.24);
+                break;
+            case HALL_SEAT:
+                table(w,.377,d-.04,WALNUT);
+                at(0,.432,0,0); seat(w,.123,d,DRAPES[room]); end();
+                for(int i:SIDES) {
+                    b(i*.801,.548,0,.072,.335,.444,WALNUT);
+                    rod(i*.802,.713,-.20,i*.802,.713,.205,.051,BRASS);
+                }
+                break;
+            case PIANO: piano(); break;
+            case DRUMS: drums(); break;
+            case GUITAR: guitar(); break;
+            case SINK: kit(FurnitureKit.kitchenSink,w,1.11,d,TRIM,PEWTER,IRON,PEWTER,BRASS,JADE); break;
+            case RANGE:
+                b(0,.45,0,w,.9,d,0xe3dfd2);
+                b(0,.353,.371,.71,.521,.03,IRON);
+                b(0,.349,.395,.60,.431,.022,METAL|0x374a51);
+                b(0,.613,.431,.63,.04,.041,PEWTER);
+                for(int i=-2;i<=2;i++) rod(.146*i,.769,.366,.146*i,.769,.412,.043,INK);
+                for(int s:SIDES) for(int j:SIDES) tube(.197*s,.91,.159*j,.126,.022,IRON);
+                tube(.195,1.016,.159,.136,.193,PEWTER);
+                e(.195,1.109,.159,.14,.032,.14,0x9b4932);
+                tube(.195,1.147,.159,.022,.029,IRON);
+                rod(.278,1.039,.157,.488,1.039,.157,.027,IRON);
+                break;
+            case FRIDGE:
+                b(0,.967,-.041,w,1.921,d-.09,0x86b8ac);
+                b(0,1.235,.354,w-.009,1.354,.064,0x9dc7b8);
+                b(0,.278,.354,w-.009,.519,.064,0x9dc7b8);
+                for(int i=0;i<2;i++) b(-.315,.292+i*.592,.405,.044,.276,.047,PEWTER);
+                b(.074,1.435,.393,.248,.328,.007,IVORY);
+                for(int j=0;j<4;j++) b(.074,1.494-.043*j,.399,.175,.009,.006,NAVY);
+                e(.059,1.596,.41,.028,.028,.017,0xc64a2f);
+                break;
+            case COFFEE: case BUFFET:
+                chest(w,.856,d,3,3,room==4?TRIM:WALNUT);
+                at(-.436,.856,.024,0);
+                if(item==RoomPlans.Item.COFFEE) kit(FurnitureKit.kitchenCoffeeMachine,.319,.385,.422,IRON,PEWTER,IVORY);
+                else fruit();
+                end();
+                at(.431,.856,.099,0); cup(); end();
+                break;
+            case TABLE: case TEA:
+                table(w,.759,d,WALNUT);
+                b(0,.763,0,w+.022,.023,.381,LINEN);
+                for(int i:SIDES) {
+                    tube(i*w*.303,.786,.005,.16,.022,IVORY);
+                    tube(i*w*.303,.799,.005,.119,.009,0xe3dfcf);
+                    for(int j:SIDES) rod(i*w*.303+.21*j,.79,-.096,i*w*.303+.21*j,.79,.102,.009,PEWTER);
+                    at(i*w*.298,.764,-.306,0); cup(); end();
+                }
+                at(0,.78,0,0); fruit(); end(); break;
+            case CHINA:
+                openStorage(w,1.95,d,5,WALNUT);
+                for(int j=0;j<5;j++) for(int i=-2;i<=2;i++) {
+                    at(i*.251,.067+j*.376,.039,0);
+                    if(j%2==1) cup();
+                    else {
+                        taper(0,.063,0,.047,.096,.126,IVORY);
+                        tube(0,.129,0,.098,.01,BRASS);
+                        tube(0,.136,0,.085,.005,0x346878);
+                    }
+                    end();
+                }
+                break;
+            case SAMOVAR: samovar(); break;
+            case BATH: bath(); break;
+            case WASHSTAND:
+                chest(w,.793,d,2,2,TRIM);
+                taper(0,.872,.031,.212,.306,.149,IVORY);
+                tube(0,.951,.031,.277,.01,0xa7cfce);
+                rod(0,.801,-.24,0,1.16,-.24,.021,PEWTER);
+                rod(0,1.16,-.24,0,1.16,-.019,.021,PEWTER);
+                b(0,1.673,-.305,.985,.789,.043,BRASS);
+                b(0,1.673,-.273,.921,.725,.036,METAL|0xb4c8ce);
+                break;
+            case TOWELS: case FABRIC:
+                openStorage(w,1.85,d,4,TRIM);
+                for(int row=0;row<4;row++) {
+                    if(item==RoomPlans.Item.TOWELS) {
+                        for(int s:SIDES) { at(s*.329,.067+.445*row,0,0); towels(3,.523); end(); }
+                    } else {
+                        for(int j=-3;j<=3;j++) {
+                            double y=.163+row*.445;
+                            rod(j*.174,y,-.206,j*.174,y,.263,.085,CLOTH|BOOKS[(j+8+row)%8]);
+                            rod(j*.174,y,.262,j*.174,y,.269,.026,OAK);
+                        }
+                    }
+                }
+                break;
+            case SEWING: sewing(); break;
+            case MANNEQUIN: tailor(); break;
+            case CLOTHES: clothes(); break;
+            case BOOTS:
+                openStorage(w,.758,d,2,WALNUT);
+                for(int j=0;j<2;j++) for(int i=0;i<6;i++) {
+                    double x=-.5+i*.197,y=.141+j*.344;
+                    int c=BOOKS[(i/2+3*j)%8];
+                    e(x,y,.033,.081,.078,.162,c);
+                    tube(x,y+.091,-.059,.073,.174,c);
+                    tube(x,y+.183,-.059,.076,.018,INK);
+                }
+                break;
+            case FLOWERS: case ORANGERY:
+                b(0,.226,0,w,.443,d,OAK);
+                b(0,.434,0,w+.018,.064,d+.017,WALNUT);
+                b(0,.467,0,w-.053,.013,d-.059,DARK);
+                for(int j=-2;j<=2;j++) {
+                    at(.243*j,0,.063*(j%2),j*31);
+                    if(item==RoomPlans.Item.ORANGERY) {
+                        rod(0,.45,0,0,1.4+.16*(j%2),0,.026,WALNUT);
+                        e(0,1.4+.16*(j%2),0,.201,.456,.208,0x427748);
+                        e(0,1.493+.16*(j%2),.21,.071,.071,.071,0xea933a);
+                    } else blossoms(.473);
+                    end();
+                }
+                break;
+            case FOUNTAIN:
+                tube(0,.066,0,.478,.119,0xb0b1a1);
+                tube(0,.128,0,.437,.024,METAL|0x63bec6);
+                for(int j=0;j<3;j++) {
+                    tube(0,.273+.27*j,0,.046,.36,0xb0b1a1);
+                    taper(0,.387+.27*j,0,.091,.342-.081*j,.123,0xb0b1a1);
+                    tube(0,.454+.27*j,0,.303-.081*j,.006,METAL|0x67ccd5);
+                }
+                e(0,1.025,0,.07,.084,.07,BRASS);
+                break;
+            case AQUARIUM: case CORAL: aquarium(w,d,item==RoomPlans.Item.CORAL); break;
+            case TELESCOPE: telescope(); break;
+            case PROJECTOR: projector(); break;
+            case BOXES: crates(); break;
+            case TOOLS: tools(); break;
+            case GAME: arcade(); break;
+            case TRACK: raceway(); break;
+            case BLOCKS: blocks(); break;
+            case DOLLHOUSE: cottage(); break;
+            case EASEL: easel(); break;
+            case PALETTE:
+                table(w,.81,d,OAK);
+                e(0,.83,.034,.277,.024,.175,TRIM);
+                for(int j=0;j<7;j++) {
+                    e(.202*cos(j),.858,.118*sin(j),.042,.013,.034,BOOKS[j]);
+                    tube(-.506+j*.169,.891,-.209,.063,.158,BOOKS[j]);
+                    tube(-.506+j*.169,.975,-.209,.064,.017,IVORY);
+                }
+                break;
+            case WEIGHTS: case BENCH: case PUNCH: case BALLS: gym(item); break;
+        }
+        g.detail(10);
+    }
+
+    private void table(double w,double h,double d,int timber) {
+        b(0,h-.031,0,w,.062,d,timber);
+        b(0,h-.102,0,w-.091,.083,d-.071,timber);
+        for(int s:SIDES) for(int j:SIDES) {
+            double x=s*(w/2-.079),z=j*(d/2-.067);
+            taper(x,(h-.09)/2,z,.027,.041,h-.09,timber);
+            tube(x,.027,z,.029,.041,BRASS);
+        }
+    }
+    private void blossoms(double y) {
+        g.detail(7);
+        for(int j=0;j<7;j++) {
+            at(0,y,0,j*137);
+            double h=.289+.109*(j%3);
+            rod(0,0,0,.154,h,0,.008,0x417142);
+            e(.131,h*.56,0,.069,.021,.035,0x588a4a);
+            e(.154,h,0,.056,.062,.058,j%2==0?0xf4a767:0xd0484c);
+            end();
+        }
+        g.detail(10);
+    }
+    private void fruit() {
+        taper(0,.053,0,.076,.191,.105,0x4f8184);
+        for(int j=0;j<6;j++) e(.11*sin(j),.123,.11*cos(j),.06,.066,.06,j%2==0?0xe99723:0xbb3932);
+        e(0,.171,0,.071,.073,.071,0x739446);
+    }
+    private void piano() {
+        b(0,.672,-.151,1.671,1.29,.445,DARK);
+        b(0,1.325,-.151,1.704,.042,.475,WALNUT);
+        b(0,.724,.195,1.687,.086,.355,DARK);
+        for(int i:SIDES) {
+            b(i*.785,.389,.284,.081,.778,.086,WALNUT);
+            b(i*.79,.804,.193,.079,.118,.375,WALNUT);
+            b(i*.075,.023,.134,.059,.031,.21,BRASS);
+        }
+        for(int i=0;i<42;i++) {
+            double x=(i-20.5)*.0351;
+            b(x,.787,.219,.033,.039,.306,IVORY);
+            if(i%7!=2 && i%7!=6) b(x+.017,.829,.149,.021,.056,.185,INK);
+        }
+        for(int i:SIDES) {
+            b(i*.128,1.114,.088,.241,.311,.015,IVORY);
+            for(int j=0;j<9;j++) b(i*.128,1.205-j*.024,.098,.188,.004,.005,INK);
+        }
+    }
+    private void drums() {
+        g.detail(16);
+        rod(0,.307,-.289,0,.307,.278,.301,WINE);
+        rod(0,.307,.278,0,.307,.307,.287,IVORY);
+        for(int i:SIDES) {
+            tube(i*.37,.56,0,.179,.27,WINE);
+            tube(i*.37,.699,0,.187,.026,PEWTER);
+            tube(i*.37,.218,0,.016,.436,IRON);
+            tube(i*.562,.537,-.173,.014,1.062,PEWTER);
+            taper(i*.562,1.072,-.173,.187,.033,.045,BRASS);
+            for(int j:SIDES) rod(i*.562,.18,-.173,i*.565,0,-.173+j*.207,.012,PEWTER);
+        }
+    }
+    private void guitar() {
+        b(0,.04,0,.483,.08,.302,IRON);
+        e(0,.271,0,.232,.241,.082,OAK);
+        e(0,.536,0,.176,.185,.074,OAK);
+        rod(0,.442,.073,0,.442,.092,.066,INK);
+        b(0,.85,0,.089,.659,.064,DARK);
+        b(0,1.201,0,.137,.166,.072,OAK);
+        b(0,.261,.089,.141,.026,.025,INK);
+        for(int i=0;i<6;i++) rod(-.028+i*.011,.262,.1,-.028+i*.011,1.262,.052,.002,PEWTER);
+    }
+    private void samovar() {
+        table(1.34,.757,.729,OAK);
+        tube(0,.806,0,.164,.093,BRASS);
+        e(0,1.102,0,.214,.262,.218,BRASS);
+        tube(0,1.355,0,.179,.044,BRASS);
+        tube(0,1.415,0,.069,.131,BRASS);
+        rod(0,.983,.153,0,.983,.361,.022,BRASS);
+        tube(0,1.002,.298,.014,.147,BRASS);
+        for(int i:SIDES) {
+            rod(i*.18,1.143,0,i*.28,1.143,0,.021,BRASS);
+            rod(i*.27,1.143,-.068,i*.27,1.143,.068,.024,DARK);
+            at(i*.445,.757,.113,0); cup(); end();
+        }
+    }
+    private void bath() {
+        for(int i:SIDES) for(int s:SIDES) e(i*.764,.094,s*.284,.084,.096,.078,BRASS);
+        b(0,.339,0,1.85,.414,.85,IVORY);
+        b(0,.557,0,1.963,.064,.913,IVORY);
+        b(0,.592,0,1.79,.012,.768,METAL|0x8ac7d7);
+        for(int j=0;j<26;j++) {
+            double x=.76*cos(j*.13),z=.252*sin(j);
+            e(x,.603,z,.058,.044,.055,LINEN);
+        }
+        rod(-.921,.583,0,-.921,.863,0,.026,BRASS);
+        rod(-.921,.863,0,-.663,.863,0,.026,BRASS);
+        for(int i:SIDES) tube(-.919,.64,.129*i,.041,.105,BRASS);
+    }
+    private void sewing() {
+        table(1.29,.793,.689,WALNUT);
+        b(0,.797,0,.527,.012,.672,WINE);
+        b(0,.839,.052,.637,.063,.267,IRON);
+        b(.215,1.026,.052,.131,.331,.138,IRON);
+        b(0,1.187,.052,.568,.133,.126,IRON);
+        b(-.22,1.108,.052,.126,.20,.154,IRON);
+        rod(-.226,.89,.052,-.226,1.092,.052,.006,PEWTER);
+        rod(.279,1.151,.052,.305,1.151,.052,.122,BRASS);
+        for(int i=-1;i<=1;i++) {
+            tube(i*.103,1.282,.064,.029,.063,OAK);
+            tube(i*.103,1.284,.064,.033,.043,BOOKS[i+2]);
+        }
+        b(0,.727,.333,.527,.159,.015,WINE);
+    }
+    private void tailor() {
+        tube(0,.025,0,.218,.051,DARK);
+        tube(0,.619,0,.026,1.218,BRASS);
+        taper(0,1.052,0,.212,.139,.277,LINEN);
+        taper(0,1.306,0,.139,.231,.231,LINEN);
+        taper(0,1.489,0,.232,.091,.134,LINEN);
+        tube(0,1.59,0,.071,.113,OAK);
+        tube(0,1.17,0,.156,.044,0xf5c457);
+        rod(-.162,1.463,.101,.054,.922,.175,.012,0xf5c457);
+    }
+    private void clothes() {
+        b(0,.061,0,2.09,.106,.57,WALNUT);
+        b(0,2.181,0,2.09,.088,.579,WALNUT);
+        for(int s:SIDES) b(1.013*s,1.142,0,.063,2.11,.579,WALNUT);
+        rod(-1,1.931,0,1,1.931,0,.021,PEWTER);
+        g.detail(7);
+        for(int i=-6;i<=6;i++) {
+            at(i*.143,1.93,0,78);
+            rod(0,0,0,0,-.107,0,.008,BRASS);
+            for(int s:SIDES) rod(0,-.107,0,.21*s,-.208,0,.011,OAK);
+            double h=1.0+(i%3)*.162;
+            int c=CLOTH|BOOKS[(i+8)%8];
+            b(0,-.21-h/2,0,.377,h,.074,c);
+            for(int s:SIDES) rod(.19*s,-.229,0,.25*s,-.892,0,.055,c);
+            end();
+        }
+    }
+
+    private void aquarium(double w,double d,boolean coral) {
+        chest(w,.626,d,2,coral?2:3,DARK);
+        b(0,1.17,-d*.44,w,1.083,.058,GLOW|0x1a5971);
+        b(0,1.71,0,w,.089,d,IRON);
+        b(0,.674,0,w,.089,d,IRON);
+        for(int i:SIDES) for(int j:SIDES) b(i*(w*.5-.027),1.17,j*(d*.5-.028),.054,1.07,.056,IRON);
+        b(0,1.656,0,w-.132,.032,.21,GLOW|0x88f5fc);
+        g.detail(8);
+        for(int j=0;j<15;j++) {
+            double x=w*(j-7)*.0601;
+            e(x,.746,.05*sin(j),.128,.084,.138,j%2==0?0x976553:0xb59271);
+            rod(x,.751,0,x+.054*sin(j),.957+.116*cos(j),-.085,.024,coral?0xd46457:0x5bab72);
+        }
+        for(int j=0;j<5;j++) {
+            double x=(j-2)*w*.158,y=1.133+.223*sin(3.67*j+1);
+            at(x,y,.109,j%2==0?0:180);
+            int c=j%2==0?0xee9142:0xfad76d;
+            e(0,0,0,.121,.061,.047,c);
+            e(-.116,0,0,.047,.067,.014,c);
+            e(.063,.018,.037,.011,.011,.011,INK);
+            e(.063,.018,-.037,.011,.011,.011,INK);
+            end();
+        }
+    }
+    private void telescope() {
+        for(int i=0;i<3;i++) {
+            at(0,0,0,i*120);
+            rod(.457,.023,0,.023,1.115,0,.027,WALNUT); end();
+        }
+        e(0,1.119,0,.111,.099,.103,BRASS);
+        at(0,1.221,0,52); g.rx(43);
+        rod(0,0,-.556,0,0,.391,.112,0xece6d6);
+        rod(0,0,-.581,0,0,-.491,.128,BRASS);
+        rod(0,0,-.592,0,0,-.57,.105,METAL|0x263849);
+        rod(0,0,.39,0,0,.577,.057,IRON);
+        rod(0,.138,-.25,0,.138,.188,.028,BRASS);
+        rod(0,.116,-.092,0,.145,-.092,.022,IRON);
+        end();
+    }
+    private void projector() {
+        table(.84,.916,.67,DARK);
+        b(0,1.106,0,.564,.38,.354,IRON);
+        rod(.199,1.17,-.158,.199,1.17,-.311,.092,PEWTER);
+        rod(.199,1.17,-.307,.199,1.17,-.314,.082,LAMP);
+        for(int s:SIDES) {
+            rod(.169*s,1.41,-.073,.169*s,1.41,.024,.154,PEWTER);
+            for(int i=0;i<5;i++) {
+                double x=.169*s+.096*cos(i*PI*.4),y=1.41+.096*sin(i*PI*.4);
+                rod(x,y,-.076,x,y,.029,.034,INK);
+            }
+        }
+    }
+    private void crates() {
+        for(int i=0;i<3;i++) {
+            at(i<2?(i-.5)*.53:.072,i==2?.48:0,.007,i==2?8:0);
+            b(0,.24,0,.506,.48,.551,WOOD|0xbe8e5d);
+            b(0,.24,.277,.088,.48,.013,0xe3bb84);
+            b(0,.487,0,.088,.015,.551,0xe3bb84);
+            b(.139,.307,.278,.143,.09,.011,IVORY);
+            for(int j=0;j<3;j++) b(.139,.286+.016*j,.287,.106,.006,.011,INK);
+            end();
+        }
+    }
+    private void tools() {
+        table(2.04,.901,.73,OAK);
+        b(0,1.475,-.326,1.96,1.14,.052,WALNUT);
+        for(int j=0;j<7;j++) {
+            double x=.24*(j-3);
+            b(x,1.67,-.254,.038,.38,.036,PEWTER);
+            tube(x,1.429,-.254,.043,.213,j%2==0?0xc44531:0x237486);
+            if(j%2==0) b(x,1.832,-.254,.193,.061,.069,IRON);
+            else taper(x,1.864,-.254,.024,.006,.086,PEWTER);
+        }
+        b(-.576,.971,.217,.402,.135,.24,0x356c87);
+        for(int s:SIDES) b(-.576+.106*s,1.085,.217,.034,.15,.26,PEWTER);
+        for(int j=0;j<4;j++) b(.33,.941+j*.081,0,.965,.076,.21,j%2==0?WALNUT:OAK);
+    }
+    private void arcade() {
+        b(0,.457,0,.864,.902,.819,NAVY);
+        b(0,1.364,-.153,.866,.929,.514,INK);
+        b(0,1.83,-.071,.884,.178,.738,WINE);
+        b(0,1.833,.306,.743,.10,.029,LAMP);
+        b(0,1.323,.107,.754,.688,.027,0x123741);
+        for(int i=0;i<6;i++) for(int j=0;j<3;j++)
+            b(-.294+i*.118,1.399+j*.079,.13,.109,.066,.021,GLOW|BOOKS[(i+j)%8]);
+        b(.104,1.083,.134,.236,.026,.022,LAMP);
+        e(.171,1.211,.138,.031,.031,.031,LAMP);
+        b(0,.924,.084,.87,.088,.689,OCHRE);
+        tube(-.216,1.008,.269,.014,.128,IRON);
+        e(-.216,1.077,.269,.046,.047,.046,WINE);
+        for(int s:SIDES) tube(.196+s*.074,.979,.257,.045,.047,s==1?WINE:JADE);
+        b(0,.526,.418,.198,.29,.021,IRON);
+        b(0,.58,.437,.101,.023,.021,LAMP);
+    }
+    private void raceway() {
+        table(1.53,.51,.88,TRIM);
+        b(0,.534,0,1.47,.036,.794,INK);
+        for(int j=-5;j<=5;j++) b(j*.124,.556,0,.071,.009,.022,IVORY);
+        for(int s:SIDES) {
+            at(.209*s,.555,.166*s,s==1?0:180); toyCar(s==1?0xb2362d:0x4188ab); end();
+            b(0,.571,.391*s,1.47,.052,.031,WINE);
+        }
+    }
+    private void blocks() {
+        chest(.95,.411,.64,1,1,TRIM);
+        for(int j=0;j<5;j++) for(int i=j;i<5;i++) {
+            at((i-2-j*.5)*.174,.411+j*.157,0,0);
+            b(0,.079,0,.165,.157,.16,WOOD|BOOKS[(i+j)%8]);
+            b(0,.08,.081,.12,.119,.01,LINEN);
+            e(0,.08,.089,.036,.036,.01,BOOKS[(i+j)%8]);
+            end();
+        }
+    }
+    private void cottage() {
+        table(1.26,.561,.66,OAK);
+        b(0,.916,0,.957,.71,.498,0xd9a471);
+        for(int i:SIDES) {
+            at(i*.26,1.401,0,0); g.rz(-i*32); b(0,0,0,.658,.066,.616,WINE); end();
+            for(int j=0;j<2;j++) {
+                b(i*.311,.777+.297*j,.258,.204,.216,.033,IVORY);
+                b(i*.311,.777+.297*j,.28,.164,.176,.013,0x437987);
+                b(i*.311,.777+.297*j,.291,.018,.179,.014,TRIM);
+            }
+        }
+        g.tri(-.476f,1.267f,.249f,.476f,1.267f,.249f,0,1.56f,.249f,0xd9a471);
+        b(0,.788,.259,.233,.454,.044,WALNUT);
+        b(.278,1.48,-.061,.125,.301,.129,WINE);
+    }
+    private void easel() {
+        for(int i:SIDES) rod(i*.433,0,.28,i*.213,1.929,.032,.027,OAK);
+        rod(0,0,-.391,0,1.87,.053,.028,OAK);
+        b(0,.737,.243,1.009,.045,.155,OAK);
+        at(0,1.261,.188,0); g.rx(-8);
+        if(room==14) painting(.94,1.01);
+        else flowerPrint();
+        end();
+    }
+    private void gym(RoomPlans.Item type) {
+        switch(type) {
+            case WEIGHTS:
+                for(int s:SIDES) b(s*.711,.471,0,.086,.942,.314,IRON);
+                for(int j=0;j<3;j++) {
+                    double y=.234+.299*j;
+                    b(0,y-.092,0,1.71,.076,.392,IRON);
+                    for(int k=-1;k<=1;k++) {
+                        double x=.41*k;
+                        rod(x-.148,y,.083,x+.148,y,.083,.023,PEWTER);
+                        for(int s:SIDES) rod(x+s*.077,y,.083,x+s*.163,y,.083,.095,BOOKS[j+3]|METAL);
+                    }
+                }
+                break;
+            case BENCH:
+                table(1.476,.387,.567,IRON);
+                at(0,.448,0,0); seat(1.52,.134,.591,WINE);end(); break;
+            case PUNCH:
+                tube(0,.083,0,.346,.155,IRON);
+                tube(0,.44,0,.036,.704,PEWTER);
+                tube(0,1.111,0,.242,1.034,WINE);
+                for(int i:SIDES) tube(0,1.111+i*.451,0,.247,.076,INK);
+                break;
+            case BALLS:
+                openStorage(1.4,1.592,.53,3,OAK);
+                for(int j=0;j<3;j++) for(int i=-1;i<=1;i++) {
+                    e(i*.417,.26+.508*j,0,.187,.187,.187,BOOKS[(j*3+i+8)%8]);
+                    tube(i*.417,.26+.508*j,0,.188,.015,IVORY);
+                }
+                break;
+            default: throw new IllegalArgumentException("Not gym equipment");
+        }
     }
 }

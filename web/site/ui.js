@@ -1,112 +1,248 @@
 'use strict';
+(() => {
 const by=id=>document.getElementById(id);
 const send=(...args)=>window.inputGame?.(...args);
-const set=(id,text)=>{if(by(id).textContent!==text) by(id).textContent=text};
-let held=new Set(),drag=null,ready=false,won=false,paused=false,lastLoot=-1;
-const touch=matchMedia('(pointer:coarse)').matches;
-const keys={KeyQ:0,KeyE:1,Space:2,KeyW:2,Enter:3,KeyC:7,KeyM:8,KeyR:9,Escape:6,KeyP:6};
-const motion=['KeyA','KeyD','KeyS','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'];
+const set=(id,value)=>{
+ const text=String(value??'');
+ if(by(id).textContent!==text)by(id).textContent=text;
+};
+const symbol=type=>{
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ const use=document.createElementNS(svg.namespaceURI,'use');
+ use.setAttribute('href','#'+type);
+ svg.append(use);return svg;
+};
+const time=seconds=>{
+ const h=Math.floor(seconds/3600),m=Math.floor(seconds/60)%60,s=Math.floor(seconds)%60;
+ const pad=n=>String(n).padStart(2,'0');
+ return (h?h+':':'')+pad(m)+':'+pad(s);
+};
+const held=new Set(), rooms=[], levels=['I','II','III','IV'];
+const arrows=['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'];
+const motion=['KeyA','KeyD','KeyS',...arrows];
+const keys={KeyQ:0,KeyE:1,Space:2,KeyW:2,KeyJ:3,Tab:3,KeyC:7,KeyM:8,KeyR:9,Escape:6,KeyP:6};
+let now,drag,stopping=false,wing=0,selection=0;
+const playing=()=>now&&!now.journal&&!now.paused&&!now.won;
 function axes(){
-  send(4, +(held.has('KeyD')||held.has('ArrowRight')) - +(held.has('KeyA')||held.has('ArrowLeft')),
-    +held.has('ArrowUp')-held.has('ArrowDown'));
-  send(5,+held.has('KeyS'));
+ send(4, +(held.has('KeyD')||held.has('ArrowRight')) - +(held.has('KeyA')||held.has('ArrowLeft')),
+   +held.has('ArrowUp')-held.has('ArrowDown'));
+ send(5,+(held.has('KeyS')||stopping));
+}
+function cancel(){
+ held.clear();stopping=false;drag=null;by('trail').setAttribute('hidden','');
+ by('brake').classList.remove('down');
+ axes();send(16);
 }
 async function full(){
-  if(document.fullscreenElement)await document.exitFullscreen();
-  else if(document.fullscreenEnabled)await document.documentElement.requestFullscreen();
+ if(document.fullscreenElement)await document.exitFullscreen();
+ else if(document.fullscreenEnabled)await document.documentElement.requestFullscreen();
+}
+function act(cmd){
+ if(cmd===3||cmd===6||cmd===9||cmd===10)cancel();
+ send(cmd);
 }
 by('expand').onclick=full;
-if(!document.fullscreenEnabled) by('expand').hidden=true;
+if(!document.fullscreenEnabled)by('expand').hidden=true;
 by('audio').onclick=()=>send(8);
-by('resume').onclick=()=>send(won?10:6);
-document.querySelectorAll('[data-cmd]').forEach(btn=>{
- const action=+btn.dataset.cmd;
- const go=()=>{send(action);btn.blur()};
- if(action<2)btn.onpointerdown=e=>{e.preventDefault();go()};
- else btn.onclick=go;
+by('resume').onclick=()=>act(now.won?10:6);
+by('newGame').onclick=()=>{by('confirm').hidden=false;by('again').hidden=true};
+by('cancel').onclick=()=>{by('confirm').hidden=true;by('again').hidden=false};
+by('locate').onclick=()=>showRoom(now.room,true);
+document.querySelectorAll('[data-cmd]').forEach(btn=>btn.onclick=()=>{
+ act(+btn.dataset.cmd);btn.blur();
 });
+document.querySelectorAll('[data-paw]').forEach(btn=>btn.onpointerdown=e=>{
+ e.preventDefault();send(+btn.dataset.paw);
+});
+const brake=by('brake');
+brake.onpointerdown=e=>{
+ e.preventDefault();brake.setPointerCapture(e.pointerId);
+ stopping=true;brake.classList.add('down');axes();
+};
+brake.onlostpointercapture=brake.onpointercancel=brake.onpointerup=()=>{
+ stopping=false;brake.classList.remove('down');axes();
+};
+
 window.addEventListener('keydown',e=>{
-  const code=e.code;
-  if(!(code in keys)&&!motion.includes(code)&&code!=='KeyF')return;
-  if(e.ctrlKey||e.metaKey||e.altKey)return;
-  e.preventDefault();
-  if(e.repeat||held.has(code))return;
-  held.add(code);
-  if(code==='KeyF'){full();return;}
-  if(paused&&code==='Enter'){send(6);return;}
-  if(motion.includes(code))axes();else send(keys[code]);
+ const code=e.code;
+ if(!now||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(code==='Enter'&&now.paused&&document.activeElement===document.body){
+   e.preventDefault();if(!e.repeat)act(6);return;
+ }
+ if(!(code in keys)&&!motion.includes(code)&&code!=='KeyF')return;
+ if((now.paused||now.won)&&code==='Tab')return;
+ if(e.target.closest?.('summary,button,a')&&code==='Space')return;
+ e.preventDefault();
+ if(e.repeat||held.has(code)||now.won)return;
+ if(now.journal){
+   if(code==='Escape'||code==='KeyJ'||code==='Tab')act(3);
+   else if(code==='ArrowLeft'||code==='ArrowRight')openWing(wing+(code==='ArrowLeft'?-1:1));
+   return;
+ }
+ if(code==='KeyF'){full();return;}
+ if(now.paused&&!['Escape','KeyP','KeyC','KeyM','KeyR'].includes(code))return;
+ if(e.shiftKey&&arrows.includes(code)){send(15,arrows.indexOf(code));return;}
+ held.add(code);
+ if(motion.includes(code))axes();else act(keys[code]);
 },true);
-window.addEventListener('keyup',e=>{held.delete(e.code);if(motion.includes(e.code))axes()},true);
-window.addEventListener('blur',()=>{held.clear();axes();drag=null;});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&ready&&!paused&&!won)send(6)});
-document.addEventListener('contextmenu',e=>e.preventDefault());
+window.addEventListener('keyup',e=>{
+ if(held.delete(e.code)&&motion.includes(e.code))axes();
+},true);
+window.addEventListener('blur',cancel);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing())act(6)});
+document.addEventListener('contextmenu',e=>{if(e.target.tagName==='CANVAS')e.preventDefault()});
+
+// Track actual points in units of the shorter viewport side. A loop never turns the view.
+function drawPoint(e,start=false){
+ const x=e.clientX,y=e.clientY;
+ const d=Math.min(innerWidth,innerHeight);
+ send(start?12:13,x/d,(innerHeight-y)/d);
+ drag.points.push(Math.round(x)+','+Math.round(y));
+ if(drag.points.length>256)drag.points.shift();
+ by('trace').setAttribute('points',drag.points.join(' '));
+}
 document.addEventListener('pointerdown',e=>{
- if(e.target.tagName!=='CANVAS'||paused||won)return;
- drag={id:e.pointerId,x:e.clientX,y:e.clientY,dist:0,button:e.button};
- e.target.setPointerCapture(e.pointerId);
+ if(!playing()||drag)return;
+ const wheel=!!e.target.closest('#wheel');
+ if(e.target.tagName!=='CANVAS'&&!wheel)return;
+ const circle=wheel||e.button===2||e.shiftKey;
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,dist:0,button:e.button,circle,points:[]};
+ (wheel?by('wheel'):e.target).setPointerCapture(e.pointerId);
+ if(circle){e.preventDefault();by('trail').removeAttribute('hidden');drawPoint(e,true);}
 },true);
 document.addEventListener('pointermove',e=>{
  if(!drag||drag.id!==e.pointerId)return;
  let dx=e.clientX-drag.x,dy=e.clientY-drag.y;
  drag.x=e.clientX;drag.y=e.clientY;drag.dist+=Math.abs(dx)+Math.abs(dy);
- if(drag.dist>3)send(11,dx*3.2/innerHeight,-dy*2.4/innerHeight);
+ if(drag.circle){
+   const points=e.getCoalescedEvents?.();
+   if(points?.length)for(const p of points)drawPoint(p);
+   else drawPoint(e);
+ }else if(drag.dist>3)send(11,dx*3.2/innerHeight,-dy*2.4/innerHeight);
 },true);
 document.addEventListener('pointerup',e=>{
  if(!drag||drag.id!==e.pointerId)return;
- if(drag.dist<7)send(e.pointerType==='mouse'?(drag.button===2?1:0):(e.clientX<innerWidth/2?0:1));
+ if(drag.circle){drawPoint(e);send(14);by('trail').setAttribute('hidden','');}
+ if(drag.dist<7&&!e.shiftKey&&!e.target.closest('#wheel'))
+   send(e.pointerType==='mouse'?(drag.button===2?1:0):(e.clientX<innerWidth/2?0:1));
  drag=null;
 },true);
-document.addEventListener('pointercancel',()=>drag=null);
+document.addEventListener('pointercancel',e=>{if(drag?.id===e.pointerId)cancel()});
+
+// The notebook is a record of the doors, never a route or a way to teleport.
+window.bookGame=(id,wing,name,status,reason,contents)=>{
+ rooms[id]={wing,name,status,reason,contents};
+};
+function door(el,id,text){
+ const item=rooms[id];
+ el.hidden=!item;
+ if(!item)return;
+ const here=id===now.room;
+ const type=here?'paw':['lock','door','tick'][item.status];
+ const printed=(text||item.name).replace('Телевизионная','Телеви\u00adзионная')
+   .replace('Художественная','Худо\u00adжествен\u00adная').replace('Аквариумная','Аква\u00adриумная')
+   .replace('Музыкальный','Музы\u00adкальный').replace('Обсерватория','Обсер\u00adватория')
+   .replace('Гардеробная','Гарде\u00adробная');
+ const icon=symbol(type);
+ if(id%7===6)el.replaceChildren(icon,document.createTextNode(printed));
+ else {
+   const number=document.createElement('span');
+   number.className='doorNumber';
+   number.append(String(1+id%7),icon);
+   el.replaceChildren(number,document.createTextNode(printed));
+ }
+ el.classList.toggle('here',here);
+ el.dataset.status=item.status;
+ el.dataset.id=id;
+ el.setAttribute('aria-pressed',id===selection);
+ el.title=(here?'Ты здесь. ':'')+(['Заперто','Открыто','Решено'][item.status]);
+ el.onclick=()=>showRoom(id,true);
+}
+function showRoom(id,scroll=false){
+ const item=rooms[id];if(!item)return;
+ selection=id;
+ const here=id===now.room, hallway=id%7===6;
+ wing=Math.floor(id/7);
+ const first=wing*7;
+ set('mapTitle',item.wing);
+ by('tabs').replaceChildren();
+ levels.forEach((name,i)=>{
+   const btn=document.createElement('button');
+   btn.textContent=name;btn.title=rooms[i*7].wing;
+   btn.setAttribute('aria-pressed',String(i===wing));
+   btn.onclick=()=>openWing(i);
+   by('tabs').append(btn);
+ });
+ door(by('out'),first+13,rooms[first+13]?.wing);
+ door(by('back'),first-1,rooms[first-1]?.wing);
+ by('map').replaceChildren();
+ for(const slot of [4,5,2,3,0,1,6]){
+   const el=document.createElement('button');
+   el.className=slot===6?'hall':'cell';
+   door(el,first+slot,slot===6?'Коридор':null);
+   by('map').append(el);
+ }
+ set('noteTitle',hallway?item.name:(id%7+1)+' · '+item.name);
+ set('noteState',(here?'Ты здесь   ·   ':'')+['Дверь заперта','Открыто','Решено'][item.status]);
+ by('noteState').dataset.status=item.status;
+ set('objective',here?now.objective:item.status===0?item.reason:'');
+ const hint=here?now.clue:
+   item.status===0?'Посмотри, какие комнаты уже открыты. Нужные вещи могут лежать в другом крыле.':
+   hallway?'В коридор можно вернуться через дверь, в которую ты вошёл.':
+   item.status===2?'Механизм уже сработал. Сюда можно вернуться за оставшимися вещами.':
+   'Загляни сюда из коридора. Подталкивай нужные вещи шаром и ищи, куда они подходят.';
+ set('clue',hint);
+ set('items',item.contents);set('detail',here?now.detail:'');
+ by('tipFold').hidden=!here||!now.detail;
+ by('supply').hidden=!item.contents;
+ by('supply').open=by('tipFold').open=false;
+ by('locate').style.visibility=here?'hidden':'visible';
+ if(scroll&&innerWidth<=720)document.querySelector('.notes').scrollIntoView({block:'start'});
+}
+function openWing(index){
+ if(index>=0&&index<4)showRoom(Math.floor(now.room/7)===index?now.room:index*7+6);
+}
 function failure(){
- if(!ready) set('loadtext','Не удалось запустить 3D. Проверь WebGL и обнови страницу.');
+ if(!now)set('loadtext','Не удалось запустить 3D. Проверь WebGL и обнови страницу.');
 }
 window.addEventListener('error',failure);
 setTimeout(failure,45000);
-window.paintGame=(room,name,stage,task,use,msg,loot,note,win,pause,spin,angle,dist,x,y,visible,taps,misses,sound,l,r)=>{
- if(!ready){ready=true;by('loader').hidden=true;by('hud').hidden=false;}
- won=win;paused=pause;
- by('hud').hidden=won||paused;
- by('modal').hidden=!won&&!paused;
- const chapter=name+'  ·  '+(room+1)+' / 5';
- if(won||paused){
-   set('chapter',chapter);set('title',won?'Свобода!':'Пауза');
-   by('manual').hidden=by('again').hidden=won;
-   by('stats').hidden=!won;
-   if(won)set('stats','Кот остался у пустого шара. Взмахов лапками за сеанс — '+taps+'. Погонь — '+(misses+1)+'.');
-   set('resume',won?'Сыграть ещё':'Продолжить');
-   set('spin','Вращение мира на спусках  ·  '+(spin?'Вкл':'Выкл'));
+window.paintGame=s=>{
+ const prev=now;now=s;
+ if(!prev)by('loader').hidden=true;
+ const modal=s.won||s.paused;
+ by('hud').hidden=modal||s.journal;
+ by('journal').hidden=!s.journal;
+ by('modal').hidden=!modal;
+ if(s.journal){
+   if(!prev?.journal){showRoom(s.room);by('journal').scrollTop=0;}
    return;
  }
- set('room',name);set('objective',task);
- Array.from(by('progress').children).forEach((el,i)=>el.classList.toggle('active',i<=room));
- let song=room===3&&stage===1;
- by('song').hidden=!song;
- if(song)Array.from(by('song').children).forEach((el,i)=>{
-   el.className=i===note?'next':i<note?'done':'';
-   if(touch)el.textContent=i===0||i===3?'Л':'П';
- });
- by('use').hidden=!use;
- by('use').querySelector('span').textContent=use;
- by('toast').hidden=!msg||song||!!use;
- set('toast',msg);
- by('audio').querySelector('use').setAttribute('href',sound?'#sound':'#mute');
- if(loot!==lastLoot){
-   by('loot').replaceChildren();lastLoot=loot;
-   ['Ключ','Лента','Бубенчик','Перо'].forEach((text,i)=>{
-     if(loot&(1<<i)){const item=document.createElement('b');item.textContent=text;by('loot').append(item);}
-   });
+ if(modal){
+   if(!prev?.paused&&!prev?.won){by('confirm').hidden=true;by('modal').scrollTop=0;}
+   set('chapter',s.wing+'  ·  '+s.name);
+   set('title',s.won?'Свобода!':'Пауза');
+   by('manual').hidden=s.won;by('again').hidden=s.won||!by('confirm').hidden;
+   by('stats').hidden=!s.won;
+   if(s.won)set('stats','Ты вырвался из шара и ушёл от кота! Время '+time(s.clock)+'. Решено комнат — '+s.cleared+'. Прыжков — '+s.jumps+'. Попаданий в лапы кота — '+s.misses+'.');
+   set('resume',s.won?'Сыграть ещё':'Продолжить');
+   set('spin','Вращение мира на спусках  ·  '+(s.rolling?'Вкл':'Выкл'));
+   return;
  }
- const d=dist.toFixed(1).replace('.',',')+' м';
- const show=visible&&y>.23&&dist>.39;
- const idle=!!use||song||dist<.14;
- by('marker').hidden=!show||idle;
- by('guide').hidden=show||idle;
- if(show){
-   by('marker').style.left=x*100+'%';by('marker').style.top=y*100+'%';
-   set('distance',d);
- }else{
-   by('guide').querySelector('svg').style.transform='rotate('+angle+'rad)';
-   by('guide').querySelector('span').textContent=d;
+ set('room',s.name);set('wing',s.wing);by('done').toggleAttribute('hidden',s.status!==2);
+ set('time',time(s.clock));set('count',s.cleared+' / 24');set('catches',s.misses);
+ by('alert').classList.toggle('danger',s.alert>.5);
+ by('toast').hidden=!s.message;set('toast',s.message);
+ by('near').hidden=!s.nearby||!!s.message;set('near',s.nearby);
+ by('controls').classList.toggle('rest',s.strokes>12);
+ if(by('audio').querySelector('use').getAttribute('href')!==(s.sound?'#sound':'#mute'))by('audio').querySelector('use').setAttribute('href',s.sound?'#sound':'#mute');
+ by('ql').classList.toggle('down',s.left>.4);by('er').classList.toggle('down',s.right>.4);
+ const amount=Math.min(1,Math.max(s.wheelL,s.wheelR));
+ by('wind').hidden=!(drag?.circle||amount>.01);
+ if(!by('wind').hidden){
+   by('arc').style.strokeDashoffset=100-100*amount;
+   by('wind').classList.toggle('charged',amount>=1);
+   set('rotation',Math.round(amount*360)+'°');
  }
- by('ql').classList.toggle('down',l>.4);by('er').classList.toggle('down',r>.4);
 };
+})();

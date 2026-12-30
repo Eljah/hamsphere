@@ -1,256 +1,257 @@
 package io.github.eljah.hamsphere;
 
-import com.badlogic.gdx.math.MathUtils;
+import static io.github.eljah.hamsphere.House.*;
 import static java.lang.Math.*;
 
-/** Renderer-independent simulation. Coordinates and speeds use metres and seconds. */
-public final class Quest {
+/** One persistent physical world, simulated at 120 Hz on both targets. */
+public final class Quest extends House.Body {
     public static final float R=.145f, STEP=1f/120;
-    public static final String[] ROOMS={"Гостиная","Детская","Прачечная","Кабинет","Спальня"};
-    public static final String[] LOOT={"Ключ","Лента","Бубенчик","Перо"};
+    public static final String[] ROOMS=NAMES;
+    public static final String[] WINGS={"Парадное крыло","Садовое крыло","Крыло мастеров","Мансарда"};
     public static final int TAP=1,FOUND=2,THUD=3,OPEN=4,LEFT=5,RIGHT=6,FAIL=7;
-    static final int[] SONG={0,1,1,0};
-    public int room, stage, loot, note, sound, misses, strokes;
-    public float x,y,z,vx,vy,vz,yaw,look,spin,bank,turns,sideTurns,clock,t,gripL,gripR;
-    public float toyX,toyZ,petX,petZ,petYaw,petSpeed,goalX,goalZ,goalY,door,flash,messageTime;
-    public boolean won,free,locked,canUse,brake,rolling=true;
-    public String message="",objective="",action="";
-    float[][] obstacles;
-    private float since,remaining,previousSpeed;
+    public int room,strokes,jumps,cleared,misses,sound,plate=-1;
+    public float yaw,look,spin,bank,turns,sideTurns,clock,gripL,gripR,wheelL,wheelR;
+    public float toyX,toyZ,petX,petY,petZ,petYaw,petSpeed,flash,messageTime,alert;
+    public boolean won,free,brake,rolling=true,journal;
+    public String message="",objective="",clue="",detail="",nearby="";
+    House house;
+    Area area;
+    final Dangers danger=new Dangers();
+    final boolean[] known=new boolean[28];
+    final Piece[] active=new Piece[32];
+    int count;
+    private float since,remaining,infoTime,doorTime,backX,backZ,backYaw;
     private int last;
-    public Quest(){load(0);}
-    public void load(int index){
-        room=MathUtils.clamp(index,0,4);loot=(1<<room)-1;
-        x=yaw=look=vx=vy=vz=spin=bank=turns=sideTurns=door=0;
-        gripL=gripR=0;last=-1;since=1;y=R;z=3.05f;
-        free=won=locked=brake=false;
-        toyX=0;toyZ=1.89f;petX=room==0?-.57f:1.06f;petZ=room==0?1.35f:room==1?1.22f:0;
-        petYaw=0;petSpeed=0;messageTime=0;flash=.5f;note=0;
-        obstacles=Interiors.obstacles(room);change(0);goal();
+    boolean dirty,falling,leftSummit;
+    public Quest(){super(R,1.4f,.135f,1.27f);newGame();}
+    public void newGame(){
+        house=new House();jumps=strokes=misses=cleared=0;
+        free=won=falling=journal=false;r=R;drag=1.27f;clock=remaining=0;
+        for(int i=0;i<known.length;i++)known[i]=false;
+        load(0);
     }
-    void change(int s){stage=s;t=0;canUse=false;}
-    void say(String text,int s){message=text;messageTime=2.8f;sound=s;}
+    /** Room entry and checkpoint restoration. Never used to award a puzzle solution. */
+    void load(int id){
+        backX=0;backZ=hallId(id)?9.42f:3.10f;backYaw=0;
+        enter(id);spawn();
+    }
+    void enter(int id){
+        room=id;area=house.areas[id];area.visited=true;plate=-1;
+        flash=.22f;since=2;last=-1;spin=bank=gripL=gripR=look=0;
+        messageTime=0;doorTime=0;infoTime=0;dirty=true;
+        brake=false;reindex();danger.enter(this);refresh();
+    }
+    void reindex(){
+        count=0;
+        for(Piece p:house.pieces)if(p.room==room)active[count++]=p;
+    }
+    void spawn(){
+        at(backX,0,backZ);yaw=backYaw;look=spin=bank=turns=sideTurns=0;
+        falling=leftSummit=false;since=1;last=-1;plate=-1;doorTime=0;
+        danger.enter(this);flash=.32f;infoTime=0;
+    }
+    void say(String text,int fx){message=text;messageTime=2.9f;sound=fx;}
+    void capture(){
+        misses++;spawn();danger.grace=free?2.2f:6f;
+        say(free?"Пойман! Попробуй ещё раз":"Кот поймал шар. Грузы на месте",FAIL);
+    }
     public void reset(){
-        if(won){misses=strokes=0;load(0);}else load(room);
+        if(won){newGame();return;}
+        journal=false;
+        for(Piece p:house.pieces)if(!p.placed&&p.room==room)p.restore();
+        reindex();spawn();dirty=true;refresh();say("Свободные грузы вернулись на исходные места",THUD);
     }
-    public boolean doorOpen(){
-        return (room==0&&stage>=3)||(room==1&&stage>=4)||(room==2&&stage>=4)||(room==3&&stage>=3);
-    }
-    public float radius(){return free?.045f:R;}
-    public float distance(float a,float b){float dx=x-a,dz=z-b;return (float)sqrt(dx*dx+dz*dz);}
-    public float bearing(){return wrap((float)atan2(goalX-x,z-goalZ)-yaw);}
+    public float radius(){return r;}
+    public float distance(float a,float b){return dist(x,z,a,b);}
     static float wrap(float a){return (float)atan2(sin(a),cos(a));}
     public void paw(int hand){
-        if(won)return;
+        if(won||journal)return;
         if(hand==0)gripL=1;else gripR=1;
-        if(room==3&&stage==1&&distance(0,.50f)<.58f){
-            if(hand==SONG[note]){
-                note++;sound=hand==0?LEFT:RIGHT;
-                if(note==4){change(2);say("Кеша узнал свой напев!",FOUND);}
-            }else{note=0;say("Сначала. Левая, правая, правая, левая",FAIL);}
-            return;
-        }
-        if(locked||since<.075f||(room==2&&stage==2)||(room==4&&stage==3))return;
+        if(!ground||since<.075f)return;
         strokes++;
-        float p=(last!=hand?.76f:.47f)*(free?1.15f:1);
-        float speed=(float)sqrt(vx*vx+vz*vz);
-        float grip=speed>.08f?.68f:1;
+        float p=(last!=hand?.76f:.47f)*(free?1.26f:1);
+        float grip=abs(vx)+abs(vz)>.08f?.72f:1;
         vx=grip*vx+p*(float)sin(yaw);vz=grip*vz-p*(float)cos(yaw);
         since=0;last=hand;sound=TAP;
     }
-    public void use(){
-        if(won){reset();return;}
-        if(!canUse)return;
-        switch(room){
-            case 1: change(2);locked=true;say("Поезд отправляется!",OPEN);break;
-            case 2: change(1);locked=true;say("Полосатый заметил ленту…",TAP);break;
-            case 3: change(1);locked=true;note=0;sound=LEFT;break;
-            case 4: change(1);locked=true;say("Кот потянулся за пером!",TAP);break;
-        }
+    /** A completed orbit is the only launch command. An unpowered board behaves like plain wood. */
+    public boolean vault(){
+        if(won||journal||!ground||free)return false;
+        boolean boost=support>=0&&area.surfaces.get(support).type==BOARD&&area.powered();
+        float speed=boost?2.39f:1.92f+.40f*min(1,(float)sqrt(vx*vx+vz*vz));
+        vx=speed*(float)sin(yaw);vz=-speed*(float)cos(yaw);
+        vy=boost?5.15f:2.96f;ground=false;support=-1;
+        jumps++;gripL=gripR=1;danger.noise=1.23f;sound=boost?OPEN:THUD;since=0;
+        return true;
+    }
+    public void book(){
+        if(won){newGame();return;}
+        journal=!journal;brake=false;refresh();
     }
     public void advance(float dt){
+        if(won||journal)return;
         remaining+=min(.125f,max(0,dt));
-        while(remaining>=STEP){remaining-=STEP;step(STEP);}
-        goal();
+        while(remaining>=STEP&&!won){remaining-=STEP;step(STEP);}
+        if(infoTime<=0){refresh();infoTime=.14f;}
     }
-    void step(float h){
-        if(won)return;
-        clock+=h;t+=h;since+=h;flash=max(0,flash-h*1.4f);messageTime=max(0,messageTime-h);
-        gripL=max(0,gripL-h*3.8f);gripR=max(0,gripR-h*3.8f);
-        if(doorOpen())door=min(1,door+1.4f*h);
-        float oldX=x,oldZ=z;
-        if(!locked)move(h);else vx=vz=0;
-        switch(room){
-            case 0: fetch(h);break;
-            case 1: rail(h);break;
-            case 2: launch(h);break;
-            case 3: echo(h);break;
-            case 4: escape(h);break;
+    private void transport(Piece p,int to){
+        int from=p.room;
+        Physics.transfer(p,from,to);p.room=to;dirty=true;
+        say(p.name+" · "+ROOMS[to],OPEN);
+    }
+    private void cross(int to){
+        int from=room;
+        yaw=wrap(yaw+Physics.transfer(this,room,to));
+        backX=x;backZ=z;
+        backYaw=hallId(to)?hallId(from)?(to>from?0:(float)PI):side(from)>0?-(float)PI/2:(float)PI/2:0;
+        enter(to);sound=OPEN;
+    }
+    private void moveObjects(float h){
+        for(int i=0;i<count;i++){
+            Piece p=active[i];
+            if(!p.placed)Physics.integrate(p,area,h,false);
         }
+        for(int rep=0;rep<4;rep++){
+            for(int i=0;i<count;i++){
+                Piece p=active[i];Physics.contact(this,p);
+                for(int j=i+1;j<count;j++)Physics.contact(p,active[j]);
+                if(!p.placed)separate(p);
+            }
+            separate(this);
+        }
+        for(int i=count-1;i>=0;i--){
+            Piece p=active[i];
+            if(p.placed)continue;
+            if(p.dest==room&&p.ground&&p.y<p.r+.06f&&dist(p.x,p.z,p.tx,p.tz)<.203f){
+                p.seat();dirty=true;infoTime=0;
+                say(p.name+(p.door>=0?" открывает дверь · "+ROOMS[p.door]:" на месте"),FOUND);
+                continue;
+            }
+            int next=Physics.portal(p,room);
+            if(next>=0&&next<28&&house.canCross(p,next)){
+                transport(p,next);active[i]=active[--count];continue;
+            }
+            Physics.bounds(p,hallId(room));
+        }
+    }
+    private void separate(Body b){
+        for(float[] wall:area.obstacles)
+            if(b.y-b.r+.033f<(wall.length>4?wall[4]:2.8f))Physics.solid(b,wall[0],wall[1],wall[2],wall[3]);
+        for(Surface s:area.surfaces)if(s.type!=WAGON&&s.on(b.x,b.z,b.r)&&s.top(b.z)>b.y-b.r+.033f)
+            Physics.solid(b,s.x,s.z,s.w,s.d);
+    }
+    private void keypads(){
+        if(area.tuned())return;
+        int k=-1;
+        if(ground&&y<r+.06f){
+            for(int i=0;i<3;i++)if(distance(area.keyX[i],area.keyZ[i])<.194f){k=i;break;}
+        }
+        if(k>=0&&plate!=k){
+            if(!known[room]){
+                say("Нет шифра. Загляни в журнал",FAIL);
+            }else if(area.code.charAt(area.notes)-'0'==k){
+                area.notes++;sound=k==0?LEFT:k==1?RIGHT:FOUND;dirty=true;
+                if(area.tuned())say("Музыкальный замок открыт",OPEN);
+            }else{
+                area.notes=0;say("Неверный ритм. Начни сначала",FAIL);
+            }
+            infoTime=0;
+        }
+        plate=k;
+    }
+    private void step(float h){
+        clock+=h;since+=h;infoTime-=h;messageTime=max(0,messageTime-h);flash=max(0,flash-h*1.6f);
+        gripL=max(0,gripL-h*3.75f);gripR=max(0,gripR-h*3.75f);
+        float oldX=x,oldZ=z,oldY=y;
+        Physics.carriage(area,h);
+        Physics.integrate(this,area,h,brake);
+        moveObjects(h);
+        if(!free){
+            int next=Physics.portal(this,room);
+            if(next>=0&&next<28){
+                if(house.unlocked(next)){cross(next);return;}
+                if(doorTime<=0){say(reason(next),FAIL);doorTime=1.3f;}
+            }
+        }
+        doorTime=max(0,doorTime-h);
+        Physics.bounds(this,hallId(room));
         float dx=x-oldX,dz=z-oldZ,cs=(float)cos(yaw),sn=(float)sin(yaw);
         float a=(dx*sn-dz*cs)/R,b=(dx*cs+dz*sn)/R;
-        if(!locked&&!free){turns+=a;sideTurns+=b;}
-        boolean tumble=rolling&&!free&&!locked&&!brake&&since>.30f&&
-            ((room==1&&stage==4&&z>-3.4f&&vz<-.15f)||(room==2&&stage==2)||previousSpeed>1.18f);
+        if(!free&&ground){turns+=a;sideTurns+=b;}
+        boolean downslope=support>=0&&area.surfaces.get(support).type==INCLINE&&vz>.13f;
+        boolean tumble=rolling&&!free&&!brake&&since>.30f&&ground&&
+                (downslope||vx*vx+vz*vz>1.37f);
         if(tumble){spin=wrap(spin+a);bank=wrap(bank-b);}
-        else{spin*=1-h*9;bank*=1-h*9;}
-        if(door>.67f&&abs(x)<.39f&&z< -3.46f){load(room+1);sound=OPEN;}
-    }
-    private void move(float h){
-        float slope=room==1&&stage==4&&z< -1.84f&&z> -3.42f?.62f/1.58f:0;
-        boolean air=room==2&&stage==2||room==4&&stage==3;
-        if(!air){
-            vz-=h*9.81f*(5f/7)*slope/(1+slope*slope);
-            float friction=brake?14:free?2.0f:1.15f;
-            vx*=1-h*friction;vz*=1-h*friction;
-            if(brake&&abs(vx)+abs(vz)<.025f)vx=vz=0;
-        }
-        previousSpeed=(float)sqrt(vx*vx+vz*vz);
-        x+=vx*h;z+=vz*h;
-        if(air){vy-=9.81f*h;y+=vy*h;}
-        else y=radius()+floor();
-        float r=radius();
-        if(!air){
-            for(float[] box:obstacles)collide(box[0],box[1],box[2],box[3],r);
-            if(room==1&&stage<2)collide(0,-.98f,.64f,3.35f,r);
-            if(room==2&&stage==0){
-                collide(0,-.25f,.57f,1.03f,r);
-                collide(.88f,.18f,.7f,.9f,r);
+        else {spin*=1-h*9;bank*=1-h*9;}
+        keypads();
+        if(!hallId(room)){
+            if(!area.reached&&ground&&support>=0&&area.surfaces.get(support)==area.summit){
+                area.reached=true;dirty=true;infoTime=0;say(room==26?"На шкафу!":"Верхняя площадка пройдена",FOUND);
             }
-            if(room==3)collide(1.15f,-.32f,.46f,.45f,r);
-            if(room==4&&stage!=2)collide(0,-3.16f,3.48f,1.10f,r);
-        }
-        float limit=room==1&&stage>=3?.346f:room==4&&stage==2?1.55f:3.22f-r;
-        if(abs(x)>limit){x=copy(limit,x);vx*=-.32f;}
-        if(z>3.73f-r){z=3.73f-r;vz*=-.32f;}
-        if(z< -3.73f+r){z=-3.73f+r;vz*=-.32f;}
-    }
-    float floor(){
-        if(room==1&&stage==4)return .62f*MathUtils.clamp((z+3.42f)/1.58f,0,1);
-        if(room==4&&stage==2)return 2.06f;
-        return 0;
-    }
-    private static float copy(float a,float sign){return sign<0?-a:a;}
-    private void collide(float cx,float cz,float w,float d,float r){
-        float dx=x-cx,dz=z-cz;
-        float px=w*.5f+r-abs(dx),pz=d*.5f+r-abs(dz);
-        if(px<=0||pz<=0)return;
-        if(px<pz){x+=copy(px,dx);if(vx*dx<0)vx*=-.3f;}
-        else{z+=copy(pz,dz);if(vz*dz<0)vz*=-.3f;}
-    }
-    private void approach(float ax,float az,float v,float h){
-        float dx=ax-petX,dz=az-petZ,dist=(float)sqrt(dx*dx+dz*dz);
-        petSpeed=dist>.015f?1:0;
-        if(dist>.001f){petYaw=(float)atan2(dx,dz);float f=min(1,v*h/dist);petX+=dx*f;petZ+=dz*f;}
-    }
-    private void fetch(float h){
-        if(stage==0){
-            petYaw=(float)atan2(x-petX,z-petZ);
-            if(distance(toyX,toyZ)<.258f){
-                float dx=toyX-x,dz=toyZ-z,dd=max(.001f,distance(toyX,toyZ));
-                vx=-.12f*dx/dd;vz=-.12f*dz/dd;
-                change(1);say("Барни, апорт!",THUD);
-            }
-        }else if(stage==1){
-            float u=min(t/1.3f,1);u=1-(1-u)*(1-u);
-            toyX=1.22f*u;toyZ=1.89f-3.10f*u;
-            approach(toyX-.17f,toyZ+.18f,2.3f,h);
-            if(t>1.94f){change(2);say("В корзине блестит ключ",FOUND);}
-        }else if(stage==2&&distance(1.22f,-1.21f)<.42f){
-            loot|=1;change(3);say("Заводной ключ для паровоза",OPEN);
-        }else if(stage>=3)approach(-1.36f,-1.8f,1.35f,h);
-    }
-    public float train(){return stage<2?0:stage>=3?1:smooth((t-.42f)/3.2f);}
-    static float smooth(float u){u=MathUtils.clamp(u,0,1);return u*u*(3-2*u);}
-    private void rail(float h){
-        if(stage==0&&distance(-1.23f,1.69f)<.38f){change(1);say("Морковка! Ушастый освободил путь",FOUND);}
-        if(stage>0)approach(-1.46f,1.82f,1.12f,h);
-        if(stage==2){
-            float u=train();x*=1-h*16;z+=(1.15f-z)*h*max(0,16-t*36);
-            if(t>.42f)z=1.15f-2.99f*u;
-            y=R+.087f+.533f*u;
-            if(t>3.72f){change(3);locked=false;x=0;z=-1.84f;y=R+.62f;yaw=0;}
-        }
-        if(stage==3){
-            y=R+.62f;z=MathUtils.clamp(z,-1.88f,-1.40f);
-            if(t>.36f){loot|=2;change(4);say("Лента с вагона. Держись!",FOUND);vz=-.64f;z=-1.88f;}
-        }
-        if(stage==4&&z> -1.84f){z=-1.84f;vz=min(-.1f,vz);}
-    }
-    private void launch(float h){
-        if(stage==1){
-            x*=1-h*9;z+=(.68f-z)*h*9;y+=(R+.116f-y)*h*9;
-            if(t>1.32f){change(2);locked=false;vy=4.34f;vz=-2.86f;since=1;sound=THUD;yaw=0;}
-        }else if(stage==2&&y<=R&&vy<0){
-            y=R;vy=0;vx*=.15f;vz*=.1f;change(3);flash=.35f;say("На ковре лежит бубенчик",THUD);
-        }else if(stage==3&&distance(-.84f,-2.17f)<.42f){
-            loot|=4;change(4);say("Бубенчик от кошачьего ошейника",FOUND);
-        }
-    }
-    private void echo(float h){
-        if(stage==1){x*=1-h*12;z+=(.5f-z)*h*12;}
-        if(stage==2){
-            if(t>1.48f){locked=false;if(distance(-.94f,-1.55f)<.38f){
-                loot|=8;change(3);say("Маховое перо. Кот не устоит!",FOUND);
-            }}
-        }
-    }
-    public float lift(){return stage<1?0:stage>1?1:smooth((t-.8f)/2.8f);}
-    private void escape(float h){
-        if(stage==0){
-            approach(x,z,.54f,h);
-            if(distance(petX,petZ)<.38f){
-                float d=max(.01f,distance(petX,petZ));
-                vx=(x-petX)*1.65f/d;vz=(z-petZ)*1.65f/d;
-                petX=1.42f;petZ=-1.65f;say("Кот отбил шар. Спеши к корзине!",THUD);
-            }
-        }else if(stage==1){
-            float u=lift();approach(1.08f,-2.05f,2.2f,h);
-            x+=(.84f-x)*h*11;z+=(-2.14f-z)*h*11;y=R+.05f+2.01f*u;
-            if(t>3.6f)z=-2.14f-.99f*smooth((t-3.6f)/.8f);
-            if(t>4.42f){change(2);locked=false;yaw=(float)PI;look=-.29f;say("Замок внизу. Прыгай!",OPEN);}
-        }else if(stage==2&&z> -2.58f){
-            change(3);vz=max(vz,1.12f);vx*=.35f;vy=0;
-        }else if(stage==3&&y<=R){
-            change(4);free=true;y=.045f;vy=vx=vz=0;toyX=x;toyZ=z;
-            petX=1.48f;petZ=-2.20f;flash=.86f;yaw=(float)atan2(-1.28f-x,z-3.48f);look=0;
-            say("Шар раскрылся! В норку!",THUD);
-        }else if(stage==4){
-            if(distance(-1.28f,3.48f)<.32f){won=true;sound=OPEN;return;}
-            if(t>1.9f)approach(x,z,.76f,h);
-            if(distance(petX,petZ)<.255f){
-                misses++;x=toyX;z=toyZ;petX=1.48f;petZ=-2.2f;t=0;
-                vx=vz=0;yaw=(float)atan2(-1.28f-x,z-3.48f);say("Пойман! Ещё попытка",FAIL);
+            if(room==26){
+                if(ground)leftSummit=support>=0&&area.surfaces.get(support)==area.summit;
+                if(!free&&area.ready()&&leftSummit&&!ground&&vy<0&&oldY>=2.04f+R)falling=true;
+                if(falling&&ground){
+                    falling=false;
+                    if(y<R+.066f){
+                        free=true;r=.045f;y=r;flash=.76f;dirty=true;drag=1.56f;
+                        backX=x;backZ=z;backYaw=(float)atan2(-1.25f-x,z-3.58f);yaw=backYaw;look=0;
+                        danger.grace=1.6f;say("Скорлупа лопнула! Беги в норку",THUD);
+                    }
+                }
+                if(free&&distance(-1.25f,3.58f)<.205f&&ground){won=dirty=true;sound=OPEN;refresh();return;}
             }
         }
+        danger.tick(this,area,h);
     }
-    private void target(float a,float b,float height,String task,String verb,float range){
-        goalX=a;goalZ=b;goalY=height;objective=task;action=verb;canUse=range>0&&distance(a,b)<range;
+    public int status(int i){
+        if(i<0||i>=28||!house.unlocked(i)||!house.unlocked(hall(i)))return 0;
+        if(i==26)return won?2:1;
+        return house.complete(i)?2:1;
     }
-    private void target(float a,float b,String task){target(a,b,.22f,task,"",0);}
-    void goal(){
-        if(won){target(x,z,"Свобода!");return;}
-        if(doorOpen()){target(0,-3.59f,room==1?"Скатись к двери":"Прокатись в открытую дверь");return;}
-        switch(room){
-            case 0:
-                if(stage==0)target(0,1.89f,"Толкни красный мяч щенку");
-                else target(1.22f,-1.21f,stage==1?"Следуй за Барни":"Подбери заводной ключ");break;
-            case 1:
-                if(stage==0)target(-1.23f,1.69f,"Найди морковку для кролика");
-                else if(stage==1)target(0,1.15f,.27f,"Подкатись к голубому вагону","Завести поезд",.50f);
-                else target(0,-1.84f,.91f,"Забери ленту на верхней станции","",0);break;
-            case 2:
-                if(stage==0)target(0,.68f,.36f,"Заберись на край доски","Помахать лентой",.43f);
-                else target(-.84f,-2.17f,stage==1?"Кот задел утюг!":"Подбери бубенчик");break;
-            case 3:
-                if(stage==0)target(0,.50f,.23f,"Докати бубенчик до пюпитра","Позвонить",.46f);
-                else if(stage==1)target(1.15f,-.32f,.82f,"Повтори лапками за Кешей","",0);
-                else target(-.94f,-1.55f,"Подбери перо попугая");break;
-            case 4:
-                if(stage==0)target(.84f,-2.14f,.38f,"Обойди кота и найди люльку","Приманить кота пером",.48f);
-                else if(stage==1)target(.84f,-3.13f,2.32f,"Кот тянет шнур люльки","",0);
-                else if(!free)target(.40f,-1.5f,"Скатись со шкафа на пол");
-                else target(-1.28f,3.48f,.11f,"Убегай в норку у плинтуса!","",0);break;
+    public String reason(int i){return Journal.reason(this,i);}
+    public String contents(int i){return Journal.contents(this,i);}
+    void refresh(){
+        cleared=won?1:0;
+        for(int i=0;i<26;i++)if(house.complete(i))cleared++;
+        Journal.update(this);
+    }
+    String save(){
+        // A checkpoint stores physical locations as well as solved latches, so backtracking is meaningful.
+        StringBuilder out=new StringBuilder("H2");
+        out.append(',').append(room).append(',').append(clock).append(',').append(strokes).append(',').append(jumps)
+            .append(',').append(misses).append(',').append(free?1:0).append(',').append(won?1:0)
+            .append(',').append(backX).append(',').append(backZ).append(',').append(backYaw);
+        for(Area a:house.areas){
+            int flags=(a.reached?1:0)|(a.visited?2:0)|(known[a.id]?4:0)|(a.notes<<3);
+            out.append(',').append(flags);
         }
+        for(Piece p:house.pieces){
+            out.append(',').append(p.placed?-1:p.room);
+            if(!p.placed)out.append(',').append(p.x).append(',').append(p.y).append(',').append(p.z);
+        }
+        return out.toString();
+    }
+    boolean restore(String encoded){
+        if(encoded==null||!encoded.startsWith("H2,"))return false;
+        try{
+            String[] t=encoded.split(",");int n=1;
+            int id=Integer.parseInt(t[n++]);clock=Float.parseFloat(t[n++]);strokes=Integer.parseInt(t[n++]);
+            jumps=Integer.parseInt(t[n++]);misses=Integer.parseInt(t[n++]);free="1".equals(t[n++]);won="1".equals(t[n++]);
+            r=free?.045f:R;drag=free?1.56f:1.27f;
+            backX=Float.parseFloat(t[n++]);backZ=Float.parseFloat(t[n++]);backYaw=Float.parseFloat(t[n++]);
+            for(Area a:house.areas){
+                int v=Integer.parseInt(t[n++]);
+                a.reached=(v&1)!=0;a.visited=(v&2)!=0;known[a.id]=(v&4)!=0;a.notes=min(a.code.length(),v>>3);
+            }
+            for(Piece p:house.pieces){
+                int location=Integer.parseInt(t[n++]);if(location<0){p.seat();continue;}
+                p.restore();p.room=location;
+                p.x=Float.parseFloat(t[n++]);p.y=Float.parseFloat(t[n++]);p.z=Float.parseFloat(t[n++]);
+                if(location>=28||!(abs(p.x)<3.5f&&abs(p.z)<10.1f&&p.y>=0&&p.y<3.5f))throw new IllegalArgumentException();
+            }
+            if(n!=t.length||!(abs(backX)<3.4f&&abs(backZ)<10.2f))throw new IllegalArgumentException();
+            enter(id);spawn();return true;
+        }catch(RuntimeException corrupt){newGame();return false;}
     }
 }
