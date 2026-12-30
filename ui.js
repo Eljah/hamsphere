@@ -22,7 +22,11 @@ const arrows=['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'];
 const motion=['KeyA','KeyD','KeyS',...arrows];
 const keys={KeyQ:0,KeyE:1,Space:2,KeyW:2,KeyJ:3,Tab:3,KeyC:7,KeyM:8,KeyR:9,Escape:6,KeyP:6};
 let now,drag,stopping=false,wing=0,selection=0;
-const playing=()=>now&&!now.journal&&!now.paused&&!now.won;
+const vrDialog=by('vrDialog'),vrButton=by('vrButton'),vrEnter=by('vrEnter'),vrScreen=by('vrScreen');
+let vrState='checking',offeredVR=false;
+window.hamVRPrompt=false;
+const inVR=()=>vrState==='starting'||vrState==='active';
+const playing=()=>now&&!window.hamVRPrompt&&!inVR()&&!now.journal&&!now.paused&&!now.won;
 function axes(){
  send(4, +(held.has('KeyD')||held.has('ArrowRight')) - +(held.has('KeyA')||held.has('ArrowLeft')),
    +held.has('ArrowUp')-held.has('ArrowDown'));
@@ -41,6 +45,70 @@ function act(cmd){
  if(cmd===3||cmd===6||cmd===9||cmd===10)cancel();
  send(cmd);
 }
+// The headset needs a user gesture. Request the session within the click handler.
+function showVR(){
+ if(!now||vrDialog.open||vrState==='active')return;
+ window.hamVRPrompt=true;
+ offeredVR=true;
+ cancel();
+ vrDialog.hidden=false;
+ vrDialog.showModal();
+ if(vrEnter.hidden)vrScreen.focus();
+}
+function closeVR(){
+ window.hamVRPrompt=false;
+ if(vrDialog.open)vrDialog.close();
+ vrDialog.hidden=true;
+}
+function enterVR(){
+ if(inVR())return;
+ if(vrState==='checking'||vrState==='unsupported'){showVR();return;}
+ try{
+   window.hamVR.enter();
+ }catch(e){
+   window.hamVRStatus('error','Не удалось войти в VR. Проверь разрешение браузера на доступ к шлему и попробуй ещё раз.');
+ }
+}
+function offerVR(){
+ if(!offeredVR&&playing()&&(vrState==='ready'||vrState==='error'))showVR();
+}
+window.hamVRStatus=(state,message)=>{
+ vrState=state;
+ document.body.dataset.xr=state;
+ const waiting=state==='checking'||state==='starting',supported=state!=='unsupported'&&state!=='checking';
+ vrButton.title=supported?'Войти в VR':'Как играть в VR';
+ vrButton.setAttribute('aria-label',vrButton.title);
+ vrButton.setAttribute('aria-haspopup',supported?'false':'dialog');
+ by('vrExit').hidden=state!=='active';
+ if(state==='active'||state==='ended')closeVR();
+ if(state==='active'){
+   by('hud').hidden=by('modal').hidden=by('journal').hidden=true;
+   return;
+ }
+ set('vrEyebrow',supported?'WebXR · Без установки':'WebXR');
+ set('vrTitle',supported?'HamSphere VR':'Игра в шлеме');
+ const hint={
+   checking:'Проверяем, доступен ли режим VR в этом браузере…',
+   unsupported:'Здесь режим VR недоступен. Открой эту же страницу в браузере шлема с поддержкой WebXR. Например, в Meta Quest Browser.',
+   starting:'Разреши браузеру запустить VR, если он попросит подтверждение.',
+   error:'Не удалось войти в VR. Проверь разрешения браузера и повтори попытку.'
+ };
+ set('vrMessage',message||hint[state]||'');
+ by('vrTips').hidden=!supported||waiting||state==='error';
+ vrEnter.hidden=!supported;
+ vrEnter.disabled=vrScreen.disabled=state==='starting';
+ vrEnter.querySelector('span').textContent=state==='starting'?'Подключение…':state==='error'?'Повторить вход':'Войти в VR';
+ if(state==='starting'||state==='error'){
+   if(vrDialog.open)cancel();else showVR();
+   if(state==='error')vrEnter.focus();
+ }else offerVR();
+};
+vrDialog.oncancel=e=>{e.preventDefault();if(!inVR())closeVR();};
+vrScreen.onclick=closeVR;
+vrButton.onclick=vrEnter.onclick=enterVR;
+by('vrExit').onclick=()=>window.hamVR.exit();
+window.hamVRStatus('checking');
+
 by('expand').onclick=full;
 if(!document.fullscreenEnabled)by('expand').hidden=true;
 by('audio').onclick=()=>send(8);
@@ -65,7 +133,7 @@ brake.onlostpointercapture=brake.onpointercancel=brake.onpointerup=()=>{
 
 window.addEventListener('keydown',e=>{
  const code=e.code;
- if(!now||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(!now||window.hamVRPrompt||inVR()||e.ctrlKey||e.metaKey||e.altKey)return;
  if(code==='Enter'&&now.paused&&document.activeElement===document.body){
    e.preventDefault();if(!e.repeat)act(6);return;
  }
@@ -88,7 +156,7 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>{
  if(held.delete(e.code)&&motion.includes(e.code))axes();
 },true);
-window.addEventListener('blur',cancel);
+window.addEventListener('blur',()=>{if(!inVR())cancel()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing())act(6)});
 document.addEventListener('contextmenu',e=>{if(e.target.tagName==='CANVAS')e.preventDefault()});
 
@@ -210,6 +278,8 @@ setTimeout(failure,45000);
 window.paintGame=s=>{
  const prev=now;now=s;
  if(!prev)by('loader').hidden=true;
+ if(vrState==='active')return;
+ if(!offeredVR)offerVR();
  const modal=s.won||s.paused;
  by('hud').hidden=modal||s.journal;
  by('journal').hidden=!s.journal;
