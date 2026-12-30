@@ -18,6 +18,8 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
+      - name: Compile and link real WebGL shaders
+        run: bash .github/shaders.sh
       - run: mvn -B -ntp package
       - name: Check web bundle
         run: |
