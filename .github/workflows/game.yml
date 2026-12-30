@@ -1,0 +1,87 @@
+name: HamSphere
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hamsphere-publish
+  cancel-in-progress: true
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - run: mvn -B -ntp package
+      - name: Check web bundle
+        run: |
+          test -s web/target/site/index.html
+          test -s web/target/site/ham/ham.nocache.js
+          test -s web/target/site/assets/assets.txt
+          cd web/target/site
+          zip -qr "$RUNNER_TEMP/HamSphere-web.zip" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: ${{ runner.temp }}/HamSphere-web.zip
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/target/site
+  quest:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Android SDK and NDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018'
+      - name: Build and verify OpenXR APK
+        run: mvn -B -ntp -f android/pom.xml package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quest
+          path: android/target/HamSphere.apk
+  release:
+    needs: [quest, web]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: quest
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+      - name: Publish tested APK and web client
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          sha256sum HamSphere.apk HamSphere-web.zip > SHA256SUMS
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "HamSphere · ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" \
+            --notes "Meta Quest ARM64 / OpenXR. Тестовая подпись, для установки поверх другой сборки может понадобиться переустановка. Веб-архив запускается через HTTP." \
+            HamSphere.apk HamSphere-web.zip SHA256SUMS
+  pages:
+    needs: release
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

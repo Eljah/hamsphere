@@ -79,7 +79,7 @@ final class Props {
         if(s.room==0){
             place(g,s.petX,.013f,s.petZ,s.petYaw*radiansToDegrees);Animals.dog(g,time,s.petSpeed);g.pop();
             place(g,s.toyX,.123f+(stage==1?.16f*Math.abs(sin(t*8))*Math.max(0,1-t*.68f):stage>1?.038f:0),s.toyZ,24);
-            g.rx(s.toyZ*520);g.detail(28);g.ell(0,0,0,.11f,.11f,.11f,0xf12b22);
+            g.rx((s.toyZ-1.89f)*520);g.rz(-23);g.detail(28);g.ell(0,0,0,.11f,.11f,.11f,0xf12b22);
             g.cyl(0,0,0,.1105f,.018f,white);g.cyl(0,.002f,0,.112f,.006f,gold);g.detail(12);g.pop();
             if(stage==2){place(g,1.22f,.405f+bob,-1.21f,time*100);key(g);g.pop();}
         }else if(s.room==1){

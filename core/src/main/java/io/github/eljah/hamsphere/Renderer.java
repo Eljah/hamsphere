@@ -15,7 +15,7 @@ final class Renderer implements Disposable {
     private final Vector3 point=new Vector3(), pet=new Vector3(),delta=new Vector3();
     private final Mesh quad=new Mesh(true,4,0,new VertexAttribute(VertexAttributes.Usage.Position,2,"a_position"));
     private final FrameBuffer shadow;
-    private final Texture noise;
+    private Texture noise;
     private int loaded=-1;
     float targetX,targetY;
     boolean visible;
@@ -24,6 +24,10 @@ final class Renderer implements Disposable {
         shadow.getColorBufferTexture().setFilter(Texture.TextureFilter.Nearest,Texture.TextureFilter.Nearest);
         sun.setToOrtho(-5.35f,5.35f,-4.5f,4.5f,.1f,25)
           .mul(new Matrix4().setToLookAt(new Vector3(-10,8.3f,-4),new Vector3(0,1,0),Vector3.Y));
+        quad.setVertices(new float[]{-1,-1,1,-1,-1,1,1,1});
+        texture();
+    }
+    private void texture(){
         Pixmap pix=new Pixmap(128,128,Pixmap.Format.RGBA8888);
         int seed=7451;
         for(int j=0;j<128;j++)for(int i=0;i<128;i++){
@@ -33,14 +37,13 @@ final class Renderer implements Disposable {
         noise=new Texture(pix,true);pix.dispose();
         noise.setFilter(Texture.TextureFilter.MipMapLinearLinear,Texture.TextureFilter.Linear);
         noise.setWrap(Texture.TextureWrap.Repeat,Texture.TextureWrap.Repeat);
-        quad.setVertices(new float[]{-1,-1,1,-1,-1,1,1,1});
     }
     private static ShaderProgram program(String v,String f){
         ShaderProgram shader=new ShaderProgram(Gdx.files.internal(v),Gdx.files.internal(f));
         if(!shader.isCompiled())throw new IllegalStateException(shader.getLog());
         return shader;
     }
-    void invalidate(){loaded=-1;}
+    void invalidate(){loaded=-1;noise.dispose();texture();}
     void prepare(Quest s,float[] head,float[] left,float[] right,float aspect){
         if(loaded!=s.room){
             home.clear();Interiors.build(home,s.room);Props.fixed(home,s.room);
@@ -93,6 +96,7 @@ final class Renderer implements Disposable {
         noise.bind(1);shadow.getColorBufferTexture().bind(0);
         scene.bind();scene.setUniformi("u_depth",0);scene.setUniformi("u_noise",1);
         scene.setUniformMatrix("u_sun",sun);scene.setUniformMatrix("u_mvp",vp);
+        scene.setUniformf("u_toy",s.room==0?s.toyX:100f,0f,s.toyZ);
         scene.setUniformf("u_pet",pet);scene.setUniformf("u_eye",eye);scene.setUniformf("u_flash",s.flash);scene.setUniformf("u_hands",0);
         home.render(scene);actors.render(scene);
         Gdx.gl.glDisable(GL_DEPTH_TEST);Gdx.gl.glEnable(GL_BLEND);

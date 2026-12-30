@@ -50,7 +50,7 @@ public final class Quest {
             }else{note=0;say("Сначала. Левая, правая, правая, левая",FAIL);}
             return;
         }
-        if(locked||since<.075f)return;
+        if(locked||since<.075f||(room==2&&stage==2)||(room==4&&stage==3))return;
         strokes++;
         float p=(last!=hand?.76f:.47f)*(free?1.15f:1);
         float speed=(float)sqrt(vx*vx+vz*vz);

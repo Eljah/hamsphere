@@ -3,7 +3,7 @@ precision highp float;
 #endif
 varying vec3 P,N,S;
 varying vec4 C;
-uniform vec3 u_eye, u_pet;
+uniform vec3 u_eye, u_pet, u_toy;
 uniform sampler2D u_depth;
 uniform sampler2D u_noise;
 uniform float u_flash, u_hands;
@@ -64,6 +64,10 @@ void main(){
  if(P.y<.06){
     vec2 r=(P.xz-u_pet.xz)*vec2(5.7,3.95);
     col*=1.-.49*exp(-dot(r,r))*clamp(1.-u_pet.y,0.,1.);
+    vec2 foot=(P.xz-u_toy.xz)*vec2(8.,9.);
+    col*=1.-.72*exp(-dot(foot,foot));
+    vec2 cast=foot-vec2(.79,.29);
+    col*=1.-.34*exp(-dot(cast,cast)*.66);
  }
  if(u_hands>.5)col=base*(.88+.3*diff+.12*n.y);
  col=mix(col,vec3(1.,.854,.65),.026*length(P-u_eye));
