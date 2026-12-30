@@ -1,0 +1,10 @@
+target/
+.idea/
+.vscode/
+*.iml
+*.jks
+*.keystore
+local.properties
+.gwt/
+gwt-unitCache/
+.DS_Store
