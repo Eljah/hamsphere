@@ -32,9 +32,6 @@ jobs:
         with:
           name: web
           path: ${{ runner.temp }}/HamSphere-web.zip
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: web/target/site
   quest:
     runs-on: ubuntu-24.04
     steps:
@@ -79,11 +76,31 @@ jobs:
     needs: release
     runs-on: ubuntu-24.04
     permissions:
+      contents: write
       pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: public
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+      - name: Publish the tested archive to the configured Pages branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          unzip -oq HamSphere-web.zip -d site
+          test -s site/index.html
+          test -s site/ham/ham.nocache.js
+          cp -a site/. public/
+          cd public
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .nojekyll assets ham *.html *.woff *.css *.svg *.js *.txt
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish HamSphere from ${GITHUB_SHA}"
+            git push origin HEAD:gh-pages
+          fi
+          # A branch push with the workflow token alone does not request a site rebuild.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
