@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>io.github.eljah</groupId>
+  <artifactId>hamsphere-quest</artifactId>
+  <version>1.0.0</version>
+  <packaging>pom</packaging>
+  <properties>
+    <gdx.version>1.13.1</gdx.version>
+    <openxr.version>1.1.46</openxr.version>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
+  <repositories>
+    <repository><id>central</id><url>https://repo.maven.apache.org/maven2/</url></repository>
+    <repository><id>google</id><url>https://dl.google.com/dl/android/maven2/</url></repository>
+  </repositories>
+  <dependencies>
+    <dependency>
+      <groupId>com.badlogicgames.gdx</groupId><artifactId>gdx</artifactId><version>${gdx.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.badlogicgames.gdx</groupId><artifactId>gdx-platform</artifactId>
+      <classifier>natives-arm64-v8a</classifier><version>${gdx.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.badlogicgames.gdx</groupId><artifactId>gdx-backend-android</artifactId>
+      <version>${gdx.version}</version><type>aar</type>
+      <exclusions><exclusion><groupId>androidx.core</groupId><artifactId>core</artifactId></exclusion></exclusions>
+    </dependency>
+    <!-- AndroidApplication uses ViewCompat for keyboard insets, even without text input. -->
+    <dependency>
+      <groupId>androidx.core</groupId><artifactId>core</artifactId><version>1.13.1</version><type>aar</type>
+      <exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions>
+    </dependency>
+    <dependency>
+      <groupId>androidx.collection</groupId><artifactId>collection</artifactId><version>1.1.0</version>
+    </dependency>
+    <dependency>
+      <groupId>org.khronos.openxr</groupId><artifactId>openxr_loader_for_android</artifactId>
+      <version>${openxr.version}</version><type>aar</type>
+    </dependency>
+  </dependencies>
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId><artifactId>maven-antrun-plugin</artifactId>
+        <version>3.1.0</version>
+        <executions>
+          <execution>
+            <phase>package</phase>
+            <goals><goal>run</goal></goals>
+            <configuration>
+              <target>
+                <delete dir="${project.build.directory}/deps"/>
+                <mkdir dir="${project.build.directory}/classes"/>
+                <mkdir dir="${project.build.directory}/deps"/>
+                <copy todir="${project.build.directory}/deps" flatten="true">
+                  <restrict><type type="file"/><path refid="maven.runtime.classpath"/></restrict>
+                </copy>
+                <copy file="${com.badlogicgames.gdx:gdx-backend-android:aar}" todir="${project.build.directory}/deps"/>
+                <copy file="${org.khronos.openxr:openxr_loader_for_android:aar}" todir="${project.build.directory}/deps"/>
+                <copy file="${androidx.core:core:aar}" todir="${project.build.directory}/deps"/>
+                <exec executable="bash" dir="${project.basedir}" failonerror="true">
+                  <arg value="package-apk.sh"/>
+                </exec>
+              </target>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

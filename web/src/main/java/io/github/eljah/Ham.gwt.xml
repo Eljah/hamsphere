@@ -1,0 +1,10 @@
+<module rename-to="ham">
+  <inherits name="com.badlogic.gdx.backends.gdx_backends_gwt"/>
+  <source path="browser"/>
+  <source path="hamsphere"/>
+  <entry-point class="io.github.eljah.browser.Launcher"/>
+  <set-property name="user.agent" value="safari,gecko1_8"/>
+  <collapse-property name="user.agent" values="*"/>
+  <set-configuration-property name="gdx.assetpath" value="../assets"/>
+  <set-configuration-property name="gdx.assetoutputpath" value="target/site/"/>
+</module>

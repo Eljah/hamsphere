@@ -1,0 +1,37 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>io.github.eljah</groupId><artifactId>hamsphere</artifactId><version>1.0.0</version></parent>
+  <artifactId>hamsphere-web</artifactId>
+  <dependencies>
+    <dependency><groupId>io.github.eljah</groupId><artifactId>hamsphere-core</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>com.badlogicgames.gdx</groupId><artifactId>gdx-backend-gwt</artifactId><version>${gdx.version}</version></dependency>
+    <dependency><groupId>com.badlogicgames.gdx</groupId><artifactId>gdx-backend-gwt</artifactId><version>${gdx.version}</version><classifier>sources</classifier><scope>runtime</scope></dependency>
+    <dependency><groupId>com.badlogicgames.gdx</groupId><artifactId>gdx</artifactId><version>${gdx.version}</version><classifier>sources</classifier><scope>runtime</scope></dependency>
+    <dependency><groupId>org.gwtproject</groupId><artifactId>gwt-dev</artifactId><version>2.11.0</version><scope>runtime</scope>
+      <exclusions>
+        <exclusion><groupId>org.eclipse.jetty</groupId><artifactId>*</artifactId></exclusion>
+        <exclusion><groupId>net.sourceforge.htmlunit</groupId><artifactId>htmlunit</artifactId></exclusion>
+      </exclusions>
+    </dependency>
+  </dependencies>
+  <build><plugins>
+    <plugin>
+      <artifactId>maven-antrun-plugin</artifactId><version>3.1.0</version>
+      <executions><execution><phase>package</phase><goals><goal>run</goal></goals>
+      <configuration><target>
+        <delete dir="target/site"/>
+        <copy todir="target/site"><fileset dir="site"/></copy>
+        <java classname="com.google.gwt.dev.Compiler" dir="${project.basedir}" fork="true" maxmemory="2000m" failonerror="true">
+          <classpath>
+            <pathelement location="src/main/java"/><pathelement location="../core/src/main/java"/>
+            <path refid="maven.runtime.classpath"/>
+          </classpath>
+          <jvmarg value="-Dfile.encoding=UTF-8"/>
+          <arg line="-strict -localWorkers 1 -optimize ${gwt.optimize} -war target/site -deploy target/deploy -extra target/extra io.github.eljah.Ham"/>
+        </java>
+        <delete dir="target/site/WEB-INF"/>
+        <touch file="target/site/.nojekyll"/>
+      </target></configuration></execution></executions>
+    </plugin>
+  </plugins></build>
+</project>

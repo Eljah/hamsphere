@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#20272c">
+<title>HamSphere · Большой побег</title>
+<link rel="icon" href="hamster.svg">
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<div id="embed-ham"></div>
+<svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="vr" viewBox="0 0 24 24"><path d="M4 5h16a2 2 0 0 1 2 2l1 9a2.5 2.5 0 0 1-2.5 3h-4q-1.5 0-2.5-2l-1-1.5q-1-1.5-2 0L10 17q-1 2-2.5 2h-4A2.5 2.5 0 0 1 1 16L2 7a2 2 0 0 1 2-2Z"/><path d="M6 12h2m8 0h2"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4.5" d="M7.5 5v14m9-14v14"/></symbol>
+<symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9q3 3 0 6m3-10q6 7 0 14"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m-6 0 6-6"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+<symbol id="paw" viewBox="0 0 24 24"><g stroke="none" fill="currentColor"><ellipse cx="8.7" cy="5.3" rx="2.45" ry="3.5"/><ellipse cx="15.3" cy="5.3" rx="2.45" ry="3.5"/><ellipse cx="3.4" cy="10.8" rx="2.25" ry="3"/><ellipse cx="20.6" cy="10.8" rx="2.25" ry="3"/><path d="M6 14Q12 5 18 14C25 24 15 20 12 20S-1 24 6 14"/></g></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path fill="currentColor" stroke-width="1" d="M12 2l9 19-9-5-9 5Z"/></symbol>
+</defs></svg>
+<div id="loader"><img src="hamster.svg" alt=""><b>Ham<span>Sphere</span></b><small id="loadtext">Собираем дом…</small></div>
+<div id="hud" hidden>
+  <div class="fade"></div>
+  <header><div class="brand"><img src="hamster.svg" alt="">Ham<span>Sphere</span></div>
+    <nav><a class="glass apk" href="https://github.com/Eljah/hamsphere/releases/latest/download/HamSphere.apk" title="Скачать APK для Meta Quest"><svg><use href="#vr"/></svg>VR · APK<svg class="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+      <button id="audio" class="glass" title="Звук (M)"><svg><use href="#sound"/></svg></button>
+      <button id="expand" class="glass" title="На весь экран (F)"><svg><use href="#full"/></svg></button>
+      <button class="glass" data-cmd="6" title="Пауза (Esc)"><svg><use href="#pause"/></svg></button>
+    </nav>
+  </header>
+  <section class="quest">
+    <div class="room"><span id="room"></span><div id="progress"><i></i><i></i><i></i><i></i><i></i></div></div>
+    <h1 id="objective"></h1>
+  </section>
+  <div id="marker"><div class="diamond"><svg><use href="#paw"/></svg></div><span id="distance"></span><div id="stem"></div></div>
+  <div id="guide" class="glass"><svg><use href="#arrow"/></svg><span></span></div>
+  <div id="loot"></div>
+  <div id="toast" hidden></div>
+  <div id="song" hidden><i>Q</i><i>E</i><i>E</i><i>Q</i></div>
+  <button id="use" class="cta" data-cmd="3" hidden><kbd>↵</kbd> <span></span></button>
+  <div id="controls" class="glass">
+    <span><kbd id="ql">Q</kbd><kbd id="er">E</kbd> <b>Лапки по очереди</b></span>
+    <span><kbd>A</kbd><kbd>D</kbd> <b>Поворот</b></span>
+    <span><kbd>S</kbd> <b>Тормоз</b></span>
+  </div>
+  <div id="mobile"><button data-cmd="0"><svg><use href="#paw"/></svg></button><span>Веди пальцем, чтобы осмотреться</span><button data-cmd="1"><svg><use href="#paw"/></svg></button></div>
+</div>
+<div id="modal" hidden>
+ <section>
+  <img src="hamster.svg" alt="">
+  <small id="chapter"></small>
+  <h2 id="title">Пауза</h2>
+  <div id="manual">
+    <p>Разбуди домашних животных, найди путь на шкаф и выскользни из шара раньше, чем тебя поймает кот.</p>
+    <p><strong>Q / E</strong> или кнопки мыши — толчок лапкой. Можно нажимать <strong>W</strong> или <strong>пробел</strong> несколько раз. Для поворота веди мышью с зажатой кнопкой или жми стрелки.</p>
+    <p><strong>S</strong> — тормоз. <strong>Enter</strong> — действие рядом с целью. На телефоне касайся лапок и веди пальцем по экрану.</p>
+    <button id="spin" data-cmd="7"></button>
+  </div>
+  <p id="stats" hidden></p>
+  <button class="cta" id="resume">Продолжить</button>
+  <div id="again"><button data-cmd="9">Заново в комнате</button><button data-cmd="10">Новая игра</button></div>
+ </section>
+</div>
+<noscript>Для игры нужны JavaScript и WebGL.</noscript>
+<script src="ui.js"></script><script src="ham/ham.nocache.js"></script>
+</body></html>
