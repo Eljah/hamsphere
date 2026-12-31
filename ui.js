@@ -19,9 +19,10 @@ const time=seconds=>{
 };
 const held=new Set(), rooms=[], levels=['I','II','III','IV'];
 const arrows=['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'];
-const motion=['KeyA','KeyD','KeyS',...arrows];
+const motion=['KeyA','KeyD','KeyS','KeyG',...arrows];
 const keys={KeyQ:0,KeyE:1,Space:2,KeyW:2,KeyJ:3,Tab:3,KeyC:7,KeyM:8,KeyR:9,Escape:6,KeyP:6};
-let now,drag,stopping=false,wing=0,selection=0;
+const gripTouches=new Set(),brakeTouches=new Set();
+let now,drag,gripping=false,wing=0,selection=0;
 const vrDialog=by('vrDialog'),vrButton=by('vrButton'),vrEnter=by('vrEnter'),vrScreen=by('vrScreen');
 let vrState='checking',offeredVR=false;
 window.hamVRPrompt=false;
@@ -30,11 +31,21 @@ const playing=()=>now&&!window.hamVRPrompt&&!inVR()&&!now.journal&&!now.paused&&
 function axes(){
  send(4, +(held.has('KeyD')||held.has('ArrowRight')) - +(held.has('KeyA')||held.has('ArrowLeft')),
    +held.has('ArrowUp')-held.has('ArrowDown'));
- send(5,+(held.has('KeyS')||stopping));
+ const braking=held.has('KeyS')||brakeTouches.size>0;
+ by('brake').classList.toggle('down',braking);
+ send(5,+braking);
+ const squeeze=held.has('KeyG')||gripTouches.size>0;
+ if(squeeze!==gripping){
+   gripping=squeeze;
+   by('grabKey').classList.toggle('down',squeeze);
+   by('grab').classList.toggle('down',squeeze);
+   by('grab').setAttribute('aria-pressed',String(squeeze));
+   send(17,+squeeze);
+ }
 }
 function cancel(){
- held.clear();stopping=false;drag=null;by('trail').setAttribute('hidden','');
- by('brake').classList.remove('down');
+ held.clear();gripTouches.clear();brakeTouches.clear();
+ drag=null;by('trail').setAttribute('hidden','');
  axes();send(16);
 }
 async function full(){
@@ -122,14 +133,20 @@ document.querySelectorAll('[data-cmd]').forEach(btn=>btn.onclick=()=>{
 document.querySelectorAll('[data-paw]').forEach(btn=>btn.onpointerdown=e=>{
  e.preventDefault();send(+btn.dataset.paw);
 });
-const brake=by('brake');
-brake.onpointerdown=e=>{
- e.preventDefault();brake.setPointerCapture(e.pointerId);
- stopping=true;brake.classList.add('down');axes();
-};
-brake.onlostpointercapture=brake.onpointercancel=brake.onpointerup=()=>{
- stopping=false;brake.classList.remove('down');axes();
-};
+// Each contact owns its own hold. Turning, braking and alternating paws
+// remain usable while another finger keeps the object in front of the ball.
+function holdButton(btn,pointers){
+ btn.onpointerdown=e=>{
+   if(!playing())return;
+   e.preventDefault();btn.setPointerCapture(e.pointerId);
+   pointers.add(e.pointerId);axes();
+ };
+ btn.onlostpointercapture=btn.onpointercancel=btn.onpointerup=e=>{
+   if(pointers.delete(e.pointerId))axes();
+ };
+}
+holdButton(by('brake'),brakeTouches);
+holdButton(by('grab'),gripTouches);
 
 window.addEventListener('keydown',e=>{
  const code=e.code;
@@ -195,7 +212,10 @@ document.addEventListener('pointerup',e=>{
    send(e.pointerType==='mouse'?(drag.button===2?1:0):(e.clientX<innerWidth/2?0:1));
  drag=null;
 },true);
-document.addEventListener('pointercancel',e=>{if(drag?.id===e.pointerId)cancel()});
+document.addEventListener('pointercancel',e=>{
+ if(drag?.id!==e.pointerId)return;
+ drag=null;by('trail').setAttribute('hidden','');send(16);
+});
 
 // The notebook is a record of the doors, never a route or a way to teleport.
 window.bookGame=(id,wing,name,status,reason,contents)=>{
@@ -258,7 +278,7 @@ function showRoom(id,scroll=false){
    item.status===0?'Посмотри, какие комнаты уже открыты. Нужные вещи могут лежать в другом крыле.':
    hallway?'В коридор можно вернуться через дверь, в которую ты вошёл.':
    item.status===2?'Механизм уже сработал. Сюда можно вернуться за оставшимися вещами.':
-   'Загляни сюда из коридора. Подталкивай нужные вещи шаром и ищи, куда они подходят.';
+   'Загляни сюда из коридора. Веди груз шаром. Удерживай его на поворотах и отпусти у гнезда.';
  set('clue',hint);
  set('items',item.contents);set('detail',here?now.detail:'');
  by('tipFold').hidden=!here||!now.detail;
@@ -294,17 +314,19 @@ window.paintGame=s=>{
    set('title',s.won?'Свобода!':'Пауза');
    by('manual').hidden=s.won;by('again').hidden=s.won||!by('confirm').hidden;
    by('stats').hidden=!s.won;
-   if(s.won)set('stats','Ты вырвался из шара и ушёл от кота! Время '+time(s.clock)+'. Решено комнат — '+s.cleared+'. Прыжков — '+s.jumps+'. Попаданий в лапы кота — '+s.misses+'.');
+   if(s.won)set('stats','Ты вырвался из шара и ушёл от кота! Время '+time(s.clock)+'. Решено комнат — '+s.cleared+'. Прыжков — '+s.jumps+'. Ударов кота — '+s.misses+'.');
    set('resume',s.won?'Сыграть ещё':'Продолжить');
    set('spin','Вращение мира на спусках  ·  '+(s.rolling?'Вкл':'Выкл'));
    return;
  }
  set('room',s.name);set('wing',s.wing);by('done').toggleAttribute('hidden',s.status!==2);
- set('time',time(s.clock));set('count',s.cleared+' / 24');set('catches',s.misses);
+ set('time',time(s.clock));set('count',s.cleared+' / 24');set('hits',s.misses);
  by('alert').classList.toggle('danger',s.alert>.5);
- by('toast').hidden=!s.message;set('toast',s.message);
- by('near').hidden=!s.nearby||!!s.message;set('near',s.nearby);
- by('controls').classList.toggle('rest',s.strokes>12);
+ const carrying=s.holding&&!!s.nearby;
+ by('toast').hidden=!s.message||carrying;set('toast',s.message);
+ by('near').hidden=!s.nearby||(!carrying&&!!s.message);set('near',s.nearby);
+ by('near').classList.toggle('carrying',!!carrying);
+ by('controls').classList.toggle('rest',s.strokes>12&&!gripping);
  if(by('audio').querySelector('use').getAttribute('href')!==(s.sound?'#sound':'#mute'))by('audio').querySelector('use').setAttribute('href',s.sound?'#sound':'#mute');
  by('ql').classList.toggle('down',s.left>.4);by('er').classList.toggle('down',s.right>.4);
  const amount=Math.min(1,Math.max(s.wheelL,s.wheelR));

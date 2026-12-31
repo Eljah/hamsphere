@@ -46,6 +46,7 @@ kbd{font:920 14px Nunito,Arial,sans-serif;display:inline-grid;place-items:center
 #notice{bottom:calc(var(--pad) + 66px);width:max-content;max-width:min(590px,90%);text-align:center}
 #toast,#near{padding:8px 16px;line-height:1.26}
 #near{font-size:14px;color:var(--gold)}
+#near.carrying{color:#9ce7cc;border-color:#9ce7ccaa}
 #trail{width:100%;height:100%;stroke:#ffe29d;stroke-width:4;filter:drop-shadow(0 1px 3px #25170a);}
 #wind{bottom:28%;gap:5px;padding:4px 13px 4px 6px;z-index:2}
 #wind svg{width:42px;height:42px}
@@ -110,17 +111,28 @@ details p{margin-bottom:0}
 .bottom .cta{min-width:113px}
 #locate{font-size:14px;color:#815638;font-weight:900}
 
+@media(max-width:860px){
+ #controls{padding:10px 12px;font-size:13px}
+ #controls span+span{padding-left:9px;margin-left:9px}
+}
 @media(pointer:coarse),(max-width:720px){
  :root{--pad:14px}
  #controls,.desktop{display:none}
  .touch{display:block}
- #mobile{display:flex;position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:17px;right:17px;justify-content:space-between}
- #mobile button{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;color:var(--gold);touch-action:none}
+ #mobile{
+   --paw:clamp(48px,16vw,68px);--hold:clamp(44px,13.5vw,54px);--orbit:clamp(58px,18vw,72px);
+   display:grid;position:absolute;bottom:max(12px,env(safe-area-inset-bottom));
+   left:max(2.5vw,env(safe-area-inset-left));right:max(2.5vw,env(safe-area-inset-right));
+   grid-template-columns:var(--paw) var(--hold) 1fr var(--hold) var(--paw);
+   gap:clamp(6px,2vw,14px);justify-items:center
+ }
+ #mobile button{width:var(--paw);height:var(--paw);border-radius:50%;display:grid;place-items:center;color:var(--gold);touch-action:none}
  #mobile svg{width:30px;height:30px}
- #mobile #wheel{position:absolute;left:50%;margin-left:-36px;width:72px;height:72px;align-content:center;font-size:12px;line-height:1;gap:2px;outline:1px dashed #ffdf91b0;outline-offset:3px}
- #mobile #brake{position:absolute;right:72px;width:43px;height:43px;color:white}
- #mobile #brake svg{width:22px}
- #notice{bottom:calc(var(--pad) + 88px);font-size:14px}
+ #mobile #wheel,#mobile #grab,#mobile #brake{align-content:center;line-height:1;gap:2px}
+ #mobile #wheel{width:var(--orbit);height:var(--orbit);font-size:12px;outline:1px dashed #ffdf91b0;outline-offset:3px}
+ #mobile #grab,#mobile #brake{width:var(--hold);height:var(--hold);font-size:11px;color:var(--cream)}
+ #mobile #grab svg,#mobile #brake svg{width:21px;height:21px}
+ #notice{bottom:calc(88px + max(12px,env(safe-area-inset-bottom)));font-size:14px}
  .place{top:65px}
  nav{gap:6px}
  nav button,.apk,#bookButton{height:37px;font-size:13px}
@@ -165,7 +177,6 @@ details p{margin-bottom:0}
  .brand{font-size:16px}
  nav{gap:4px}
  .apk{font-size:11px;padding:0 6px}
- #mobile #brake{bottom:74px;right:8px}
  #tabs button{width:25px}
  .stamp{font-size:10px}
 }
@@ -299,4 +310,11 @@ body:has(#vrDialog[open]) .brand{visibility:hidden}
  #vrEyebrow{font-size:10px}
  #vrEnter{margin-top:12px;font-size:17px;min-height:43px;padding:6px}
  .vrLinks{margin-top:1px}
+}
+@media(max-height:360px) and (min-width:520px){
+ #vrDialog{inset:0;margin:auto;width:min(615px,95vw);padding:10px 16px}
+ #vrTips{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;padding-top:8px;margin-top:7px}
+ #vrTips p{font-size:13px;gap:8px}
+ #vrTips p+p{margin:0}
+ #vrTips svg{width:19px;height:19px}
 }
