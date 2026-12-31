@@ -57,7 +57,8 @@ public class Launcher extends GwtApplication {
         private void mode(boolean active){browserVr(active);immersive=active;bookOpen=false;}
         private void resetTracking(){recenterVr();}
         private void update(double dt,int buttons,double stick){
-            setBrake((buttons&4)!=0);
+            setGrip((buttons&4)!=0);
+            setBrake((buttons&128)!=0);
             if((buttons&32)!=0)toggleRoll();
             vrFrame((float)dt,head,left,right,(buttons&1)!=0,(buttons&2)!=0,
                     (float)stick,(buttons&8)!=0,(buttons&16)!=0);
@@ -76,18 +77,18 @@ public class Launcher extends GwtApplication {
             bookOpen=q.journal;
             present(q.room,Quest.WINGS[q.room/7],Quest.ROOMS[q.room],q.status(q.room),q.objective,q.clue,
                 q.detail,q.nearby,q.messageTime>0?q.message:"",q.cleared,q.clock,q.misses,q.strokes,q.jumps,
-                q.rolling,q.won,paused,q.journal,soundOn,q.gripL,q.gripR,q.wheelL,q.wheelR,q.alert);
+                q.rolling,q.won,paused,q.journal,soundOn,q.holding,q.gripL,q.gripR,q.wheelL,q.wheelR,q.alert);
         }
         private native void entry(int id,String wing,String name,int status,String reason,String contents) /*-{
             $wnd.bookGame(id,wing,name,status,reason,contents);
         }-*/;
         private native void present(int room,String wing,String name,int status,String objective,String clue,String detail,
             String nearby,String message,int cleared,float clock,int misses,int strokes,int jumps,
-            boolean rolling,boolean won,boolean paused,boolean journal,boolean sound,
+            boolean rolling,boolean won,boolean paused,boolean journal,boolean sound,boolean holding,
             float left,float right,float wheelL,float wheelR,float alert) /*-{
             $wnd.paintGame({room:room,wing:wing,name:name,status:status,objective:objective,clue:clue,detail:detail,
                 nearby:nearby,message:message,cleared:cleared,clock:clock,misses:misses,strokes:strokes,jumps:jumps,
-                rolling:rolling,won:won,paused:paused,journal:journal,sound:sound,
+                rolling:rolling,won:won,paused:paused,journal:journal,sound:sound,holding:holding,
                 left:left,right:right,wheelL:wheelL,wheelR:wheelR,alert:alert});
         }-*/;
     }

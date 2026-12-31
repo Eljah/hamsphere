@@ -32,8 +32,8 @@
    const b=pad?.buttons[i];
    return b&&(b.pressed||b.value>.55);
  };
- // Rising edges for footsteps and buttons. A held squeeze brakes continuously.
- const L=1,R=2,BRAKE=4,BOOK=8,RESET=16,ROLL=32,EXIT=64;
+ // Trigger and face buttons are edge-driven. Grip and stick click are independent holds.
+ const L=1,R=2,GRAB=4,BOOK=8,RESET=16,ROLL=32,EXIT=64,BRAKE=128;
  function controllers(run,frame,focused){
    let buttons=0,steer=0;
    game.left[7]=game.right[7]=0;
@@ -42,15 +42,18 @@
      if(!right&&source.handedness!=='left')continue;
      let hand=source.gripSpace&&frame.getPose(source.gripSpace,run.space);
      if(!hand&&source.targetRaySpace)hand=frame.getPose(source.targetRaySpace,run.space);
-     if(!hand||!focused){run.previous.delete(source);continue;}
-     copyPose(right?game.right:game.left,hand.transform);
+     if(!focused){run.previous.delete(source);continue;}
+     if(hand)copyPose(right?game.right:game.left,hand.transform);
      const pad=source.gamepad;
      if(!pad||pad.connected===false){run.previous.delete(source);continue;}
+     // A head turn may hide the hand from the cameras while its buttons still report.
+     if(down(pad,1))buttons|=GRAB;
+     if(down(pad,3))buttons|=BRAKE;
+     if(!hand){run.previous.delete(source);continue;}
      let mask=0;
      if(down(pad,0))mask|=right?R:L;
      if(down(pad,4))mask|=right?BOOK:ROLL;
      if(down(pad,5))mask|=right?RESET:EXIT;
-     if(down(pad,1))buttons|=BRAKE;
      // Ignore the trigger used to select the entry button, also on reconnect.
      if(run.previous.has(source))buttons|=mask&~run.previous.get(source);
      run.previous.set(source,mask);

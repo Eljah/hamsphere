@@ -29,6 +29,7 @@ final class Journal {
         return out.toString();
     }
     static String destination(Piece p){
+        if(p.kind==PAD)return "кольцо со стрелками у подъёма";
         if(p.door>=0)return "замок №"+(1+p.door%7)+" · "+NAMES[p.dest];
         if(p.origin==p.dest)return "гнездо того же цвета";
         if(hallId(p.origin))return "начало следующего коридора";
@@ -44,6 +45,10 @@ final class Journal {
         return out.toString();
     }
     static String climb(Area a){
+        if(a.pad!=null){
+            if(!a.pad.placed)return "Подкати трамплин в кольцо у высокой опоры. Боковой курок удерживает его на повороте.";
+            if(!a.reached)return "С центра трамплина прыгни по стрелке. На каждой опоре делай новый круг лапами.";
+        }
         switch(a.kind){
             case TRAIN:return a.powered()?"Дождись вагона внизу. На верхней станции прыгни с него на полку.":"Запитай поезд грузом. Ищи "+a.drive.name+" и гнездо с шестернёй.";
             case SPRING:return a.powered()?"С середины доски сделай полный оборот к полке. Противовес усилит прыжок.":"Дотолкай противовес до оранжевой чаши. Он взведёт доску.";
@@ -103,9 +108,9 @@ final class Journal {
         if(need!=null){
             q.detail=need.origin==id?need.name+" · "+COLORS_RU[need.kind]+" груз в этой комнате. Совмести с гнездом.":
                 "Найди груз «"+need.name+"» в локации «"+NAMES[need.room]+"». Протолкни его через двери сюда.";
-            if(id==0&&need==a.drive)q.clue="Направь красный мяч к красной чаше. Обойди его справа и толкай под углом. Удерживай тормоз для точной доводки.";
+            if(id==0&&need==a.drive)q.clue="Направь красный мяч к красной чаше. Удерживай его боковым курком или клавишей G, пока поворачиваешь.";
         }else if(!a.reached){
-            q.objective="Доберись до звезды";
+            q.objective=a.pad!=null&&!a.pad.placed?"Установи трамплин":"Доберись до звезды";
         }else if(!a.tuned()){
             q.objective="Напольный замок · "+a.notes+" / "+a.code.length();
             q.clue=q.known[id]?"Код "+melody(a.code)+". К — красный, С — синий, Ж — жёлтый.":

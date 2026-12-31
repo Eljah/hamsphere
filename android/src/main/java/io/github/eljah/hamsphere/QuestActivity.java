@@ -36,7 +36,7 @@ public final class QuestActivity extends AndroidApplication {
     private final class StereoLoop extends ApplicationAdapter {
         private final HamGame game = new HamGame();
         private final float[] head = new float[8], left = new float[8], right = new float[8];
-        private final float[] eye = new float[8], projection = new float[16], input = new float[8];
+        private final float[] eye = new float[8], projection = new float[16], input = new float[9];
         private final int[] size = new int[2];
         private final boolean[] down = new boolean[5];
         private long xr;
@@ -58,10 +58,11 @@ public final class QuestActivity extends AndroidApplication {
                 int state = begin(xr, head, left, right, input);
                 if (state < 0) { stop(null); return; }
                 if (state == 0) return;
-                // input: left/right trigger, A, B, X, turn, predicted frame delta, squeeze.
+                // input: left/right trigger, A, B, X, turn, predicted frame delta, squeeze, stick click.
                 if (pressed(4)) game.toggleRoll();
                 float turn = Math.abs(input[5]) < .18f ? 0 : input[5];
-                game.setBrake(input[7] > .55f);
+                game.setGrip(input[7] > .55f);
+                game.setBrake(input[8] > .5f);
                 game.vrFrame(input[6], head, left, right,
                     pressed(0), pressed(1), turn, pressed(2), pressed(3));
                 for (int i = 0; i < 2; i++) {

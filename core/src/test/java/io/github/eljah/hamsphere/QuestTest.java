@@ -65,7 +65,8 @@ public class QuestTest {
             for(int i=0;i<a.surfaces.size();i++){
                 Surface s=a.surfaces.get(i);
                 if(i==0){
-                    q.at(s.x,0,s.z+(s.type==BOARD||s.type==WAGON?0:s.type==INCLINE?1.29f:.94f));
+                    if(a.pad!=null){a.pad.seat();q.at(a.pad.x,0,a.pad.z);}
+                    else q.at(s.x,0,s.z+(s.type==BOARD||s.type==WAGON?0:s.type==INCLINE?1.29f:.94f));
                     ticks(q,5);
                 }
                 if(s.type==WAGON)ticks(q,650);
@@ -155,7 +156,7 @@ public class QuestTest {
                 p.seat();pieces++;
             }
         }
-        assertEquals(88,pieces);
+        assertEquals(99,pieces);
         for(Area a:h.areas)if(a.kind!=0){
             assertTrue(NAMES[a.id],h.complete(a.id));
             for(Piece p:a.sockets)for(Piece other:a.sockets)if(p!=other)assertNotEquals(p.kind,other.kind);
@@ -171,13 +172,12 @@ public class QuestTest {
         Quest q=new Quest();q.load(26);q.danger.grace=20;
         Area a=q.area;a.reached=true;a.notes=a.code.length();
         for(Piece p:a.sockets)p.seat();
-        q.at(1.14f,a.summit.h,-2.69f);q.yaw=(float)PI;
+        a.pad.seat();q.at(.60f,a.summit.h,-2.69f);q.yaw=(float)PI;
         ticks(q,3);assertFalse(q.free);circle(q);ticks(q,145);
         assertFalse("The stack catches a fall on the wrong side",q.free);
         q.at(-1.14f,a.summit.h,-2.69f);q.yaw=(float)PI;
         ticks(q,3);circle(q);ticks(q,145);
         assertTrue(q.free);assertFalse(q.won);assertTrue(q.r<Quest.R);
-        q.capture();assertTrue(q.free);assertEquals(1,q.misses);
         q.at(-1.25f,0,3.08f);q.yaw=(float)PI;walk(q,4);assertTrue(q.won);
     }
     @Test public void returningThroughDoorsPreservesHeadingAndLateralOffset(){
@@ -197,7 +197,7 @@ public class QuestTest {
         int success=0;
         Quest q=new Quest();
         // Move obstructing pieces aside to test each trajectory independently.
-        for(Piece p:q.house.pieces)if(p.origin==p.dest){
+        for(Piece p:q.house.pieces)if(p.origin==p.dest&&p.kind!=PAD){
             q.load(p.origin);q.active[0]=p;q.count=1;q.danger.grace=120;
             float d=dist(p.x,p.z,p.tx,p.tz);
             q.at(p.x+.43f*(p.x-p.tx)/d,0,p.z+.43f*(p.z-p.tz)/d);

@@ -7,10 +7,10 @@ import static java.lang.Math.*;
 final class House {
     static final int TRAIN=1, SPRING=2, STAIR=3, RAMP=4, BRIDGE=5, CLOSET=6;
     static final int BOX=0, INCLINE=1, WAGON=2, BOARD=3, CABINET=4, LEDGE=5;
-    static final int RED=0, CYAN=1, SUN=2, LIME=3, VIOLET=4, CORAL=5, INDIGO=6, SNOW=7;
-    static final int[] COLORS={0xf04434,0x10acc2,0xffb926,0x8eba37,0xb164df,0xff7835,0x4866de,0xe8ebdf};
-    static final String[] COLORS_RU={"красный","бирюзовый","жёлтый","зелёный","лиловый","оранжевый","синий","белый"};
-    static final String[] SIGNS={"мяч","катушка","шестерня","бочонок","кристалл","противовес","гироскоп","жемчужина"};
+    static final int RED=0, CYAN=1, SUN=2, LIME=3, VIOLET=4, CORAL=5, INDIGO=6, SNOW=7, PAD=8;
+    static final int[] COLORS={0xf04434,0x10acc2,0xffb926,0x8eba37,0xb164df,0xff7835,0x4866de,0xe8ebdf,0x1cc9ba};
+    static final String[] COLORS_RU={"красный","бирюзовый","жёлтый","зелёный","лиловый","оранжевый","синий","белый","мятный"};
+    static final String[] SIGNS={"мяч","катушка","шестерня","бочонок","кристалл","противовес","гироскоп","жемчужина","трамплин"};
     static final String[] KEYS={"мак","волна","солнце"};
     // These are intentionally different routes, not consecutive single-use levels.
     static final int[] TYPE={
@@ -67,16 +67,16 @@ final class House {
         int room;
         boolean placed;
         Piece(int id,int from,int to,int kind,String title,float a,float h,float b,float tx,float tz,int door){
-            super(kind==RED?.116f:kind==SNOW?.093f:.105f,
-                  kind==CORAL?1.85f:kind==SUN?1.24f:kind==SNOW?.38f:kind==RED?.55f:.93f,
+            super(kind==PAD?.31f:kind==RED?.116f:kind==SNOW?.093f:.105f,
+                  kind==PAD?1.30f:kind==CORAL?1.85f:kind==SUN?1.24f:kind==SNOW?.38f:kind==RED?.55f:.93f,
                   kind==RED?.47f:kind==SNOW?.31f:.075f,
-                  kind==CORAL?3.7f:kind==SUN?2.95f:kind==RED?1.68f:2.4f);
+                  kind==PAD?3f:kind==CORAL?3.7f:kind==SUN?2.95f:kind==RED?1.68f:2.4f);
             this.id=id;origin=from;dest=to;this.kind=kind;name=title;
             startX=a;startY=h;startZ=b;this.tx=tx;this.tz=tz;this.door=door;
             restore();
         }
         void restore(){at(startX,startY,startZ);room=origin;placed=false;roll=axis=0;}
-        void seat(){room=dest;at(tx,.009f,tz);placed=true;}
+        void seat(){room=dest;at(tx,kind==PAD?0:.009f,tz);placed=true;}
     }
     static final class Surface {
         final float x,w,d,delta;
@@ -94,7 +94,7 @@ final class House {
         final ArrayList<Surface> surfaces=new ArrayList<Surface>();
         final ArrayList<Piece> sockets=new ArrayList<Piece>();
         final float[] keyX=new float[3],keyZ=new float[3];
-        Piece drive,export;
+        Piece drive,export,pad;
         Surface wagon,summit;
         boolean reached,visited;
         int notes;
@@ -114,7 +114,7 @@ final class House {
         }
         int done(){int n=0;for(Piece p:sockets)if(p.placed)n++;return n;}
         boolean tuned(){return notes==code.length();}
-        boolean ready(){return reached&&tuned()&&done()==sockets.size();}
+        boolean ready(){return reached&&(pad==null||pad.placed)&&tuned()&&done()==sockets.size();}
         boolean powered(){return drive!=null&&drive.placed;}
         void design(){
             if(kind==0)return;
@@ -125,7 +125,7 @@ final class House {
                 block(BOARD,0,.39f,.95f,.90f,.024f);
                 summit=block(LEDGE,0,-1.68f,1.57f,1.18f,1.04f);
             }else if(kind==CLOSET){
-                for(int i=0;i<6;i++)block(BOX,-.78f+(i%2)*.29f,1.78f-i*.72f,.80f,.69f,.297f*(i+1));
+                for(int i=0;i<5;i++)block(BOX,-.62f+(i%2)*.18f,1.36f-i*.80f,.80f,.69f,.69f+.275f*i);
                 summit=block(CABINET,0,-3.05f,3.41f,1.20f,2.06f);
             }else if(kind==RAMP){
                 surfaces.add(new Surface(INCLINE,-.36f*flip,.45f,.76f,2.48f,.005f,.51f));
@@ -135,13 +135,13 @@ final class House {
                 int n=id>=14?5:4;
                 for(int i=0;i<n;i++){
                     float x=((i+id)%4==0||(i+id)%4==1)?.37f:-.37f;
-                    summit=block(i==n-1?LEDGE:BOX,x,1.34f-.87f*i,.82f,i==n-1?.86f:.66f,.205f*(i+1));
+                    summit=block(i==n-1?LEDGE:BOX,x,1.03f-.84f*i,.82f,i==n-1?.86f:.66f,.69f+.205f*i);
                 }
             }else {
                 int n=id==0?2:id<14?3:4;
                 for(int i=0;i<n;i++){
                     float x=id==0?.39f:(i%2==0?-.31f:.21f);
-                    summit=block(i==n-1?LEDGE:BOX,x,(id==0?-.28f:1.04f)-i*.89f,1.03f,.84f,.264f*(i+1));
+                    summit=block(i==n-1?LEDGE:BOX,x,(id==0?-.28f:.89f)-i*.89f,1.03f,.84f,.69f+.264f*i);
                 }
             }
         }
@@ -220,6 +220,14 @@ final class House {
                 int prev=hall-7;
                 add(prev,hall,INDIGO,"Компас "+(wing+1),-1.57f,0,-8.48f,1.35f,8.73f,-1);
             }
+        }
+        // Append to preserve the original piece order in H2 checkpoints.
+        for(Area a:areas)if(a.kind==STAIR||a.kind==BRIDGE||a.kind==CLOSET){
+            Surface first=a.surfaces.get(0);
+            float sx=a.id==0?1.39f:first.x<0?1.46f:-1.46f;
+            float sz=a.id==0?.49f:a.id%2==0?-.52f:.74f;
+            a.pad=new Piece(pieces.size(),a.id,a.id,PAD,"Трамплин",sx,0,sz,first.x,first.z+1.04f,-1);
+            pieces.add(a.pad);
         }
     }
     boolean complete(int i){

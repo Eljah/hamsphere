@@ -141,7 +141,7 @@ public final class HeadsetHud implements Disposable {
         buffer.append(s.cleared).append(" / 24    ·    ");
         if(t>=3600){buffer.append(t/3600).append(':');}
         number(t/60%60);buffer.append(':');number(t%60);
-        buffer.append("    ·    Пойман  ").append(s.misses);
+        buffer.append("    ·    Удары кота  ").append(s.misses);
         return buffer;
     }
 
@@ -172,11 +172,11 @@ public final class HeadsetHud implements Disposable {
         if(done)buffer.append("   ·   Решено");
         text(buffer,0,-288,24,493,done?MINT:GOLD);
         text(stats(s),0,-320,23,487,s.alert>.6f?DANGER:MILK);
-        String line=s.messageTime>0?s.message:s.nearby;
-        if(missingHands)line="Для прыжка держи оба контроллера перед собой";
+        String line=s.holding?s.nearby:s.messageTime>0?s.message:s.nearby;
+        if(missingHands&&!s.holding&&s.messageTime<=0)line="Для прыжка держи оба контроллера перед собой";
         if(line==null||line.isEmpty())line=s.strokes<5?"Курки по очереди    ·    A   Журнал":
             "A   Журнал    ·    По кругу обеими руками для прыжка";
-        text(line,0,-351,22,501,LIGHT);
+        text(line,0,-351,22,501,s.holding?MINT:LIGHT);
     }
 
     // Looking towards the next wing: the farthest pair of doors goes on top.
@@ -217,8 +217,9 @@ public final class HeadsetHud implements Disposable {
         paragraph(s.detail,254,-43,22,446,89,LIGHT);
         paragraph(things,254,-131,22,446,72,MINT);
         text("Жёлтая лапка отмечает твоё место",-242,-147,20,448,GOLD);
-        text("Прыжок    ·    Обеими руками одновременно опиши по кругу за 3 секунды",0,-203,23,941,MILK);
-        text("Курки по очереди    ·    Стик для поворота    ·    Сожми рукоятку для торможения",0,-243,22,951,LIGHT);
+        text("Зажми боковую кнопку средним пальцем, чтобы удержать груз на повороте",0,-193,22,951,MINT);
+        text("Прыжок   ·   Одновременно опиши каждой рукой полный круг за 3 секунды",0,-228,22,951,MILK);
+        text("Бег   ·   Курки по очереди     Поворот   ·   Правый стик     Тормоз   ·   Нажми на стик",0,-263,22,951,LIGHT);
         String controls=s.rolling?"A   Закрыть   ·   B   Ко входу   ·   X   Выключить вращение":
             "A   Закрыть   ·   B   Ко входу   ·   X   Включить вращение";
         text(webSession?controls+"   ·   Y   Выйти из VR":controls,0,-295,24,941,GOLD);

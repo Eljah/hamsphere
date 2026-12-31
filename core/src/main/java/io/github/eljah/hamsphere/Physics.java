@@ -5,7 +5,8 @@ import static io.github.eljah.hamsphere.House.*;
 
 /** Fixed-step translational rigid bodies. All support heights are shared with the models. */
 final class Physics {
-    static final float G=9.81f;
+    static final float G=9.81f, DECK=.115f;
+    static final int TRAMPOLINE=-2;
     private Physics(){}
     static void carriage(Area a,float dt){
         if(a.wagon==null)return;
@@ -53,6 +54,17 @@ final class Physics {
                 floor=top;support=-1;
             }
         }
+        if(a.pad!=null&&p!=a.pad){
+            float d=dist(p.x,p.z,a.pad.x,a.pad.z);
+            if(a.pad.placed){
+                float deck=DECK*min(1,(.36f-d)/.11f);
+                if(deck>floor){floor=deck;support=TRAMPOLINE;}
+            }else if(oldY+.001f>=DECK&&floor<DECK&&d<a.pad.r+.23f*p.r){
+                // Landing from above on the loose frame is possible, but
+                // its wheels are still extended and the spring is locked.
+                floor=DECK;support=-1;
+            }
+        }
         p.ground=false;p.support=-1;
         if(p.vy<=0&&p.y-p.r<=floor+(grounded?.024f:.001f)){
             p.y=p.r+floor;
@@ -79,6 +91,13 @@ final class Physics {
     /** Equal and opposite impulses, with the socket acting as a fixed support after engagement. */
     static void contact(Body a,Piece b){
         float dy=b.y-a.y,dx=b.x-a.x,dz=b.z-a.z,sum=a.r+b.r;
+        // A loose trampoline is a low solid cylinder. A mounted one becomes a walkable deck.
+        Piece pad=b.kind==PAD?b:a instanceof Piece&&((Piece)a).kind==PAD?(Piece)a:null;
+        if(pad!=null){
+            Body other=pad==b?a:b;
+            if(pad.placed||other.y-other.r>=DECK-.001f)return;
+            dy=0;
+        }
         if(abs(dy)>=sum||abs(dx)>=sum||abs(dz)>=sum)return;
         float d2=dx*dx+dz*dz,projected=sum*sum-dy*dy;
         if(d2>=projected)return;
@@ -127,6 +146,13 @@ final class Physics {
             if(p.z>=9.93f-p.r&&p.vz>.012f)return room-7;
         }
         return -1;
+    }
+    static boolean approaching(Body p,int from,int to){
+        float gate=.61f-p.r;
+        if(!hallId(from))return p.vz>.03f&&abs(p.x)<gate&&p.z>3.12f;
+        if(!hallId(to))return p.vx*side(to)>.03f&&abs(p.z-doorZ(to))<gate&&p.x*side(to)>2;
+        int direction=to>from?-1:1;
+        return p.vz*direction>.03f&&abs(p.x)<gate&&p.z*direction>9.40f;
     }
     static float transfer(Body p,int from,int to){
         float angle=0;boolean player=p instanceof Quest;

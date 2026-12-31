@@ -3,9 +3,13 @@ package io.github.eljah.hamsphere;
 import static java.lang.Math.*;
 import static io.github.eljah.hamsphere.House.*;
 
-/** A hunter follows sound and sight. He can catch the hamster but never supply an impulse. */
+/** A hunting cat knocks the hamster away on contact, then needs time to recover. */
 final class Dangers {
     static final int DOG=0,RABBIT=1,PARROT=2,CAT=3;
+    private static final float REST=3.5f,SLIDE=.36f,RETREAT=.28f;
+    private float slideLeft,awayX,awayZ;
+    private boolean recovering,pushed;
+    private int strokesAtHit,jumpsAtHit;
     int animal;
     float grace,targetX,targetZ,noise,search,swipe;
     int waypoint;
@@ -17,16 +21,61 @@ final class Dangers {
         s.petZ=hall?-4.45f:animal==CAT?-1.01f:2.20f;
         s.petY=0;s.petYaw=0;s.petSpeed=0;s.alert=0;
         grace=hall?3.7f:3.1f;search=noise=swipe=0;waypoint=0;
+        recovering=pushed=false;slideLeft=0;
+    }
+    /** Knockback alone cannot send the hamster through a doorway or finish the game. */
+    boolean inRecoil(){return pushed;}
+    private void hit(Quest s){
+        float d=s.distance(s.petX,s.petZ);
+        float nx=d>.0001f?(s.x-s.petX)/d:(float)sin(s.petYaw);
+        float nz=d>.0001f?(s.z-s.petZ)/d:(float)cos(s.petYaw);
+        // Only the inward normal velocity changes. Let Physics resolve walls,
+        // objects, slopes and friction on subsequent steps, including on foot.
+        float normal=s.vx*nx+s.vz*nz;
+        float speed=(s.free?1.22f:1.58f)+min(.38f,max(0,-normal)*.18f);
+        float kick=max(0,speed-normal);
+        s.releaseGrip();
+        s.vx+=kick*nx;s.vz+=kick*nz;
+        awayX=-nx;awayZ=-nz;slideLeft=SLIDE;
+        s.petYaw=(float)atan2(nx,nz);
+        s.petSpeed=s.alert=search=noise=0;swipe=1;
+        grace=REST;recovering=pushed=true;
+        strokesAtHit=s.strokes;jumpsAtHit=s.jumps;
+        s.misses++;s.dirty=true;
+        s.say(s.free?"Кот отскочил! Беги к норке":"Кот отскочил! Уходи, пока он отдыхает",Quest.FAIL);
+    }
+    private void slideBack(Quest s,Area a,float dt){
+        // Integrate the cat's decelerating recoil over this exact time slice.
+        float next=max(0,slideLeft-dt);
+        float ds=RETREAT*(slideLeft*slideLeft-next*next)/(SLIDE*SLIDE);
+        slideLeft=next;
+        float x=s.petX+awayX*ds,z=s.petZ+awayZ*ds;
+        s.petY=.04f*(float)sin(PI*next/SLIDE);
+        if(!space(a,x,z))return;
+        for(int i=0;i<s.count;i++){
+            Piece p=s.active[i];
+            if(p.y-p.r>.28f)continue;
+            float gap=dist(x,z,p.x,p.z);
+            if(gap<p.r+.095f&&gap<dist(s.petX,s.petZ,p.x,p.z))return;
+        }
+        s.petX=x;s.petZ=z;
+    }
+    private static boolean furniture(Area a,float x,float z,float margin,float height){
+        for(float[] b:a.obstacles)
+            if((b.length<5||b[4]>height)&&abs(x-b[0])<b[2]*.5f+margin&&abs(z-b[1])<b[3]*.5f+margin)return true;
+        return false;
     }
     private static boolean clear(Area a,float ax,float az,float bx,float bz){
         for(int i=1;i<=9;i++){
             float u=i*.1f,x=ax+(bx-ax)*u,z=az+(bz-az)*u;
+            if(furniture(a,x,z,0,.27f))return false;
             for(Surface surface:a.surfaces)if(surface.on(x,z,.00f)&&surface.top(z)>.27f)return false;
         }
         return true;
     }
     private boolean space(Area a,float x,float z){
         if(abs(x)>(a.kind==0?2.12f:1.84f)||abs(z)>(a.kind==0?9.53f:3.32f))return false;
+        if(furniture(a,x,z,.085f,.16f))return false;
         for(Surface s:a.surfaces)if(s.on(x,z,.085f)&&s.top(z)>.16f)return false;
         return true;
     }
@@ -76,6 +125,14 @@ final class Dangers {
         }
         boolean hall=a.kind==0;
         grace=max(0,grace-dt);noise=max(0,noise-dt);search=max(0,search-dt);swipe=max(0,swipe-3*dt);
+        if(recovering){
+            if(slideLeft>0){slideBack(s,a,dt);return;}
+            if(grace<=REST-1&&(s.strokes!=strokesAtHit||s.jumps!=jumpsAtHit))pushed=false;
+            // A new chase requires the player to move away. A stationary or
+            // cornered hamster cannot be battered repeatedly as the timer expires.
+            if(grace>0||pushed||d<.75f)return;
+            recovering=false;
+        }
         float angle=(float)atan2(s.x-s.petX,s.z-s.petZ);
         boolean heard=d<(noise>0?3.55f:abs(s.vx)+abs(s.vz)>1.16f?2.22f:.68f);
         boolean seen=d<(hall?3.6f:2.31f)&&cos(angle-s.petYaw)>.35f&&clear(a,s.x,s.z,s.petX,s.petZ);
@@ -86,10 +143,9 @@ final class Dangers {
         s.alert=grace>0?0:search>0?min(1,s.alert+dt*2.5f):max(0,s.alert-.42f*dt);
         if(search>0){
             float speed=s.free?.96f:.69f+s.room/7*.081f;
-            walk(s,a,targetX,targetZ,speed,dt);
             if(!safe&&d<.285f&&clear(a,s.x,s.z,s.petX,s.petZ)&&grace<=0){
-                swipe=1;s.capture();
-            }
+                hit(s);
+            }else walk(s,a,targetX,targetZ,speed,dt);
         }else{
             float px=(waypoint==0||waypoint==3?-1:1)*(hall?1.18f:1.62f);
             float pz=(waypoint<2?1:-1)*(hall?8.09f:2.51f);

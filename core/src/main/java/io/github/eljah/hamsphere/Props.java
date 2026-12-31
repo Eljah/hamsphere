@@ -53,6 +53,7 @@ final class Props {
             }
             g.pop();
         }
+        if(a.pad!=null)launchSite(g,a.pad);
         for(Piece socket:a.sockets)socket(g,socket);
         if(a.code.length()>0)for(int i=0;i<3;i++){
             at(g,a.keyX[i],0,a.keyZ[i],0);
@@ -101,7 +102,12 @@ final class Props {
             g.cyl(p.tx,.036f,p.tz,.189f,.006f,LIT);
             g.cyl(p.tx,.040f,p.tz,.162f,.004f,ENAMEL);
         }
-        for(int i=0;i<s.count;i++){Piece p=s.active[i];piece(g,p,s.house.areas[p.origin]);}
+        for(int i=0;i<s.count;i++){
+            Piece p=s.active[i];
+            if(p.kind==PAD)trampoline(g,p);
+            else piece(g,p,s.house.areas[p.origin]);
+        }
+        if(s.held!=null)harness(g,s,s.held);
         at(g,s.petX,s.petY+.008f,s.petZ,s.petYaw*radiansToDegrees);
         switch(s.danger.animal){
             case Dangers.DOG: Animals.dog(g,s.clock,s.petSpeed);break;
@@ -360,6 +366,106 @@ final class Props {
             at(g,.088f*side,.001f,-.166f+.152f*j,-side*33);
             g.box(0,0,0,.229f,.004f,.036f,IVORY);g.pop();
         }
+    }
+
+    // A narrow strip of an annulus. Unlike a cylinder it leaves the space
+    // between the individual springs, and the floor under a marker, visible.
+    private static void strip(Geo g,int index,int count,float r,float y,float r2,float y2,int color){
+        float a=index*PI2/count,b=(index+1)*PI2/count;
+        float x=sin(a),z=cos(a),u=sin(b),v=cos(b);
+        g.tri(x*r,y,z*r,x*r2,y2,z*r2,u*r2,y2,v*r2,color);
+        g.tri(x*r,y,z*r,u*r2,y2,v*r2,u*r,y,v*r,color);
+    }
+
+    // Matching double chevrons on the mat and its landing mark point up the route (-Z).
+    private static void chevrons(Geo g,float y,int color){
+        for(int i=0;i<2;i++)for(int side=-1;side<=1;side+=2){
+            float x=side*.108f,z=i*.085f-.10f;
+            g.tri(0,y,z,x,y,z+.066f,x,y,z+.102f,color);
+            g.tri(0,y,z,x,y,z+.102f,0,y,z+.036f,color);
+        }
+    }
+
+    private static void launchSite(Geo g,Piece p){
+        at(g,p.tx,0,p.tz,0);
+        // Above the pile of the patterned rugs, below the rim of the keypads.
+        for(int i=0;i<48;i++){
+            strip(g,i,48,.335f,.016f,.382f,.016f,ENAMEL);
+            if(i%3!=2)strip(g,i,48,.344f,.017f,.374f,.017f,GLOW|0xffbb49);
+        }
+        g.detail(24);
+        g.cyl(0,.009f,0,.187f,.018f,BRASS);
+        g.cyl(0,.018f,0,.171f,.004f,ENAMEL);
+        chevrons(g,.021f,GLOW|0xffcb54);
+        g.pop();
+    }
+
+    private static void trampoline(Geo g,Piece p){
+        at(g,p.x,0,p.z,0);
+        // The collision footprint is 62 cm across. The mat sits at 11.5 cm.
+        g.detail(32);
+        g.cyl(0,.104f,0,.204f,.012f,INK);
+        g.cyl(0,.112f,0,.194f,.006f,CLOTH|0x12485a);
+        chevrons(g,.116f,GLOW|0xffcd50);
+        for(int i=0;i<32;i++){
+            strip(g,i,32,.166f,.1156f,.171f,.1156f,IVORY);
+            strip(g,i,32,.268f,.076f,.308f,.076f,IRON);
+            strip(g,i,32,.308f,.076f,.310f,.099f,CLOTH|0x0b777a);
+            strip(g,i,32,.310f,.099f,.302f,.115f,CLOTH|0x28b2af);
+            strip(g,i,32,.302f,.115f,.270f,.115f,i%4==0?GOLD:CLOTH|0x25a29f);
+            strip(g,i,32,.270f,.115f,.268f,.076f,IRON);
+            strip(g,i,32,.309f,.081f,.310f,.091f,p.placed?LIT:BRASS);
+        }
+        // Six splayed steel legs and rubber shoes. The pair of small rear
+        // wheels retracts clear of the floor once the trampoline is secured.
+        g.detail(6);
+        for(int i=0;i<6;i++){
+            at(g,0,0,0,60*i);
+            g.rod(0,.018f,.291f,0,.081f,.282f,.012f,STEEL);
+            g.cyl(0,.014f,.291f,.018f,.028f,INK);
+            g.pop();
+        }
+        for(int side=-1;side<=1;side+=2){
+            float h=p.placed?.053f:.033f;
+            at(g,side*.142f,0,.229f,0);
+            g.box(0,(.08f+h)*.5f,0,.012f,.08f-h,.023f,STEEL);
+            g.detail(10);
+            g.rod(-.016f,h,0,.016f,h,0,.033f,INK);
+            g.rod(-.018f,h,0,.018f,h,0,.022f,GOLD);
+            g.rod(-.020f,h,0,.020f,h,0,.009f,IRON);
+            g.pop();
+        }
+        // Flat steel ribbons wound around the radial axis of each spring.
+        for(int i=0;i<16;i++){
+            at(g,0,0,0,i*22.5f);
+            for(int j=0;j<12;j++){
+                float a=j*PI*.5f,b=(j+1)*PI*.5f;
+                float x=.008f*cos(a),y=.102f+.008f*sin(a),z=.196f+j*.0062f;
+                float u=.008f*cos(b),v=.102f+.008f*sin(b),w=z+.0062f;
+                g.tri(x,y,z,x,y,z+.005f,u,v,w+.005f,STEEL);
+                g.tri(x,y,z,u,v,w+.005f,u,v,w,STEEL);
+            }
+            g.pop();
+        }
+        g.pop();
+    }
+
+    /** The two clips follow the actual body, including lag against a wall on a turn. */
+    private static void harness(Geo g,Quest s,Piece p){
+        float dx=p.x-s.x,dz=p.z-s.z;
+        float distance=(float)Math.sqrt(dx*dx+dz*dz);
+        float y=(p.kind==PAD?.092f:p.y)-s.y;
+        at(g,s.x,s.y,s.z,-atan2(dx,-dz)*radiansToDegrees);
+        g.detail(6);
+        for(int side=-1;side<=1;side+=2){
+            float x=side*p.r*.60f,z=p.r*.80f-distance;
+            g.rod(.082f*side,-.044f,-.111f,x,y,z,.0026f,LIT);
+            g.rod(x,y-.011f,z,x,y+.011f,z,.009f,GOLD);
+        }
+        g.move(0,y,-distance);
+        for(int i=0;i<36;i++)if(i%3!=2)
+            strip(g,i,36,p.r+.009f,0,p.r+.009f,.008f,LIT);
+        g.pop();
     }
 
     private static void summit(Geo g,Area a){

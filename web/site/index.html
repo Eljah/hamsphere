@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#20272c">
 <title>HamSphere · Тайные ходы</title>
 <link rel="icon" href="hamster.svg">
-<link rel="stylesheet" href="game.css?v=3">
+<link rel="stylesheet" href="game.css?v=4">
 </head>
 <body>
 <div id="embed-ham"></div>
@@ -26,6 +26,7 @@
 <symbol id="tick" viewBox="0 0 24 24"><path stroke-width="3.2" d="m4 13 5 5L20 6"/></symbol>
 <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
 <symbol id="loop" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-4-7m1-3 4 6-7 1"/></symbol>
+<symbol id="grip" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M8 3H6L2 8v8l4 5h2M16 3h2l4 5v8l-4 5h-2"/></symbol>
 <symbol id="brake" viewBox="0 0 24 24"><path d="M5 8v8m14-8v8M9 6v12m6-12v12"/></symbol>
 </defs></svg>
 <div id="loader"><img src="hamster.svg" alt=""><b>Ham<span>Sphere</span></b><small id="loadtext">Отпираем дом…</small></div>
@@ -44,19 +45,21 @@
  </header>
  <section class="place">
   <div id="wing"></div><h1><span id="room"></span><svg id="done" hidden><use href="#tick"/></svg></h1>
-  <div class="stats"><span title="Решённые комнаты"><svg><use href="#door"/></svg><b id="count"></b></span><span title="Время в игре"><svg><use href="#clock"/></svg><b id="time"></b></span><span title="Сколько раз поймал кот" id="alert"><svg><use href="#cat"/></svg><b id="catches"></b></span></div>
+  <div class="stats"><span title="Решённые комнаты"><svg><use href="#door"/></svg><b id="count"></b></span><span title="Время в игре"><svg><use href="#clock"/></svg><b id="time"></b></span><span title="Удары кота" id="alert"><svg><use href="#cat"/></svg><b id="hits"></b></span></div>
  </section>
  <div id="notice"><div id="toast" role="status" hidden></div><span id="near" hidden></span></div>
  <div id="controls" class="glass">
   <span><kbd id="ql">Q</kbd><kbd id="er">E</kbd>Лапки</span>
   <span><kbd>A</kbd><kbd>D</kbd>Поворот</span>
+  <span><kbd id="grabKey">G</kbd>Держать груз</span>
   <span><kbd>S</kbd>Тормоз</span>
-  <span><svg><use href="#loop"/></svg>Прыжок — круг правой кнопкой</span>
+  <span><svg><use href="#loop"/></svg>Прыжок — круг ПКМ</span>
  </div>
  <div id="mobile">
   <button data-paw="0" aria-label="Левая лапка"><svg><use href="#paw"/></svg></button>
-  <button id="brake" aria-label="Тормоз"><svg><use href="#brake"/></svg></button>
+  <button id="grab" aria-label="Удерживать груз" aria-pressed="false"><svg><use href="#grip"/></svg>Хват</button>
   <button id="wheel" aria-label="Проведи полный круг для прыжка"><svg><use href="#loop"/></svg>Круг</button>
+  <button id="brake" aria-label="Тормоз"><svg><use href="#brake"/></svg>Стоп</button>
   <button data-paw="1" aria-label="Правая лапка"><svg><use href="#paw"/></svg></button>
  </div>
  <svg id="trail" width="100%" height="100%" hidden><polyline id="trace"/></svg>
@@ -100,12 +103,13 @@
   <img src="hamster.svg" alt=""><small id="chapter"></small>
   <h2 id="title">Пауза</h2>
   <div id="manual">
-   <p>Исследуй четыре крыла дома и найди выход из шара. Толкай предметы шаром, перекатывай их между комнатами и берегись кота.</p>
-   <p class="desktop"><strong>Q / E</strong> — левая и правая лапки. Часто жми их по очереди или повторно нажимай <strong>W</strong>. Поворачивайся мышью с зажатой левой кнопкой или клавишами <strong>A / D</strong>. Тормози на <strong>S</strong>.</p>
+   <p>Перекатывай грузы между комнатами. При столкновении с котом вас обоих отбросит. Уходи, пока кот приходит в себя.</p>
+   <p class="desktop"><strong>Q / E</strong> — левая и правая лапки. Часто жми их по очереди или повторно нажимай <strong>W</strong>. Поворачивайся мышью с зажатой левой кнопкой или клавишами <strong>A / D</strong>. Тормози на <strong>S</strong>. Для поворота с грузом удерживай <strong>G</strong>. Отпусти, чтобы оставить груз.</p>
    <p class="desktop"><strong>Для прыжка</strong> зажми правую кнопку мыши и очерти полный круг. С клавиатуры удерживай Shift и нажимай <strong>↑ → ↓ ← ↑</strong> по порядку.</p>
-   <p class="touch"><strong>Жми лапки по очереди.</strong> Веди пальцем по экрану, чтобы осмотреться. Для прыжка проведи полный круг, начав на кнопке «Круг».</p>
+   <p class="touch"><strong>Жми лапки по очереди.</strong> Держи кнопку <strong>«Хват»</strong> рядом с грузом, а другим пальцем поворачивай камеру. Отпусти кнопку, чтобы оставить груз. Для прыжка проведи полный круг, начав на кнопке «Круг».</p>
+   <p>Подведи <strong>трамплин</strong> к кругу со стрелкой у подъёма. Когда он закрепится, заберись на него и прыгай.</p>
    <p><strong>Журнал</strong> хранит план дома, условия открытия дверей и подсказки. <span class="desktop">Открой его клавишей J или Tab.</span></p>
-   <p>Если груз застрял, верни шар ко входу клавишей R или кнопкой ниже. Грузы в этой комнате вернутся на исходные места. Решённые задачи сохранятся.</p>
+   <p>Если груз застрял, нажми «Вернуть вещи и шар»<span class="desktop"> или R</span>. Шар вернётся ко входу, а свободные грузы этой комнаты — на исходные места.</p>
    <button id="spin" data-cmd="7"></button>
   </div>
   <p id="stats" hidden></p>
@@ -129,7 +133,8 @@
  </div>
  <p id="vrMessage" role="status" aria-live="polite"></p>
  <div id="vrTips">
-  <p><svg><use href="#paw"/></svg><span><strong>Беги</strong>, чередуя нажатия курков.</span></p>
+  <p><svg><use href="#paw"/></svg><span><strong>Беги</strong>, чередуя нажатия курков. Нажми на стик, чтобы затормозить.</span></p>
+  <p><svg><use href="#grip"/></svg><span>Чтобы <strong>удержать груз</strong> на повороте, зажми боковую кнопку средним пальцем.</span></p>
   <p><svg><use href="#loop"/></svg><span>Для <strong>прыжка</strong> опиши каждой рукой круг на 360° за 3&nbsp;секунды.</span></p>
   <p><svg><use href="#book"/></svg><span><strong>A</strong> открывает журнал. <strong>Y</strong> — выход из&nbsp;VR.</span></p>
  </div>
@@ -141,5 +146,5 @@
 </dialog>
 <button id="vrExit" class="glass" hidden><svg><use href="#vr"/></svg>Выйти из VR</button>
 <noscript>Для игры нужны JavaScript и WebGL.</noscript>
-<script src="ui.js?v=3"></script><script src="xr.js?v=3"></script><script src="ham/ham.nocache.js?v=3"></script>
+<script src="ui.js?v=4"></script><script src="xr.js?v=4"></script><script src="ham/ham.nocache.js?v=4"></script>
 </body></html>

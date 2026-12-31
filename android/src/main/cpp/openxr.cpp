@@ -9,6 +9,7 @@
 #include <android/log.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -128,7 +129,7 @@ struct Runtime {
     XrSession session{};
     XrSpace local{}, head{}, hand[2]{};
     XrActionSet actions{};
-    XrAction trigger[2]{}, grip[2]{}, use{}, reset{}, comfort{}, turn{}, brake{};
+    XrAction trigger[2]{}, grip[2]{}, use{}, reset{}, comfort{}, turn{}, squeeze{}, brake{};
     XrSessionState state = XR_SESSION_STATE_UNKNOWN;
     bool running = false;
     XrTime time = 0, previous = 0;
@@ -182,8 +183,10 @@ struct Runtime {
         grip[1] = bind("right-paw", XR_ACTION_TYPE_POSE_INPUT, "/user/hand/right/input/grip/pose");
         trigger[0] = bind("left-step", XR_ACTION_TYPE_FLOAT_INPUT, "/user/hand/left/input/trigger/value");
         trigger[1] = bind("right-step", XR_ACTION_TYPE_FLOAT_INPUT, "/user/hand/right/input/trigger/value");
-        brake = bind("brake", XR_ACTION_TYPE_FLOAT_INPUT, "/user/hand/left/input/squeeze/value");
-        bindings.push_back({brake, path("/user/hand/right/input/squeeze/value")});
+        squeeze = bind("squeeze", XR_ACTION_TYPE_FLOAT_INPUT, "/user/hand/left/input/squeeze/value");
+        bindings.push_back({squeeze, path("/user/hand/right/input/squeeze/value")});
+        brake = bind("brake", XR_ACTION_TYPE_BOOLEAN_INPUT, "/user/hand/left/input/thumbstick/click");
+        bindings.push_back({brake, path("/user/hand/right/input/thumbstick/click")});
         turn = bind("turn", XR_ACTION_TYPE_FLOAT_INPUT, "/user/hand/right/input/thumbstick/x");
         use = bind("use", XR_ACTION_TYPE_BOOLEAN_INPUT, "/user/hand/right/input/a/click");
         reset = bind("reset", XR_ACTION_TYPE_BOOLEAN_INPUT, "/user/hand/right/input/b/click");
@@ -387,22 +390,21 @@ struct Runtime {
         sync.activeActionSets = &set;
         XrResult result = xrSyncActions(session, &sync);
         check(result, "xrSyncActions");
+        std::array<float, 9> controls{};
         if (state == XR_SESSION_STATE_FOCUSED && result == XR_SUCCESS) {
             locate(hand[0], left);
             locate(hand[1], right);
             float dt = previous ? std::clamp((time - previous)*1.e-9f, 0.f, .05f) : 0.f;
-            const float controls[] = {axis(trigger[0]), axis(trigger[1]), button(use),
-                button(reset), button(comfort), axis(turn), dt, axis(brake)};
-            env->SetFloatArrayRegion(input, 0, 8, controls);
+            controls = {axis(trigger[0]), axis(trigger[1]), button(use),
+                button(reset), button(comfort), axis(turn), dt, axis(squeeze), button(brake)};
             previous = time;
         } else {
             // Overlay visible. Keep head tracking active and freeze the simulation.
             pose(env, left, identity, false);
             pose(env, right, identity, false);
-            const float controls[8]{};
-            env->SetFloatArrayRegion(input, 0, 8, controls);
             previous = 0;
         }
+        env->SetFloatArrayRegion(input, 0, controls.size(), controls.data());
         return 1;
     }
 };

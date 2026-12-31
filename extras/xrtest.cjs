@@ -275,6 +275,46 @@ async function main(){
     assert.deepEqual(final,[2,1,'ended']);
     console.log('Re-entry and clean Y exit',final);
     assert.deepEqual(await page.evaluate(()=>probe.errors),[]);
+
+    // Replay the real checkpoint with the hamster positioned just behind
+    // Barney's ball. No paw strokes, so only grip can move the ball sideways.
+    const slot='HamSphere-House:campaigns';
+    const saved=await page.evaluate(key=>localStorage.getItem(key),slot);
+    assert.match(saved,/^H[23],0,/);
+    const fields=saved.split(','),first=11+28; // header, then one flag per area
+    assert.equal(fields[first],'0');
+    const x=+fields[first+1],z=+fields[first+3];
+    fields.splice(8,3,x,z+.29,0);
+    await page.addInitScript(({key,value})=>localStorage.setItem(key,value),{key:slot,value:fields.join(',')});
+    await page.reload();
+    await page.locator('#vrEnter').waitFor({state:'visible'});
+    await page.evaluate(()=>probe.block=false);
+    await page.locator('#vrEnter').click();await running(1);
+    const grip=await page.evaluate(async()=>{
+      const s=probe.session;
+      s.tick();s.pressed('right',0,false);s.tick();
+      s.pressed('left',1,true);
+      for(let i=0;i<5;i++)s.tick();
+      // Keep turning through a brief occlusion and hand off to the other grip.
+      for(let i=1;i<=12;i++){
+        if(i===6)s.pressed('right',1,true);
+        if(i===7)s.pressed('left',1,false);
+        s.tick({yaw:-i*.10,lost:i===4?'left':null});
+      }
+      for(let i=0;i<6;i++)s.tick({yaw:-1.2});
+      const frame=s.tick({yaw:-1.2,shot:true});
+      s.pressed('right',1,false);
+      for(let i=12;i>=0;i--)s.tick({yaw:-i*.10});
+      await s.end();
+      return frame;
+    });
+    validate(grip,'grip');
+    await until('ended');
+    const after=(await page.evaluate(key=>localStorage.getItem(key),slot)).split(',');
+    assert.equal(after[3],fields[3],'Grip must never add a paw stroke');
+    assert.ok(+after[first+1]>x+.10,'Ball should stay to the right after turning, releasing and facing forward');
+    console.log('Grip displacement',+after[first+1]-x);
+    assert.deepEqual(await page.evaluate(()=>probe.errors),[]);
     assert.deepEqual(issues,[]);
     console.log('XR smoke test PASSED');
   } catch(e) {

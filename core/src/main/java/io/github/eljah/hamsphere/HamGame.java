@@ -46,7 +46,7 @@ public class HamGame extends ApplicationAdapter {
     private void save(){
         if(prefs!=null){prefs.putString("campaign",q.save()).flush();q.dirty=false;saveDue=0;}
     }
-    @Override public void pause(){save();wind.reset();}
+    @Override public void pause(){q.grip(false);q.brake=false;save();wind.reset();}
     /** The same simulation survives all changes of presentation. */
     protected void browserVr(boolean enable){
         if(enable==vr)return;
@@ -56,7 +56,7 @@ public class HamGame extends ApplicationAdapter {
         vr=enable;
         centreOnFrame=enable;
         q.look=q.spin=q.bank=turn=tilt=q.wheelL=q.wheelR=0;
-        paused=q.brake=q.journal=false;
+        q.grip(false);paused=q.brake=q.journal=false;
         wind.reset();lean.setZero();save();
     }
     protected void recenterVr(){centreOnFrame=true;wind.reset();}
@@ -64,12 +64,13 @@ public class HamGame extends ApplicationAdapter {
     private String rollPreference(){
         return vr&&Gdx.app.getType()==Application.ApplicationType.WebGL?"webVrRoll":"roll";
     }
+    public void setGrip(boolean down){q.grip(down);}
     public void setBrake(boolean braking){q.brake=braking;}
     public void toggleRoll(){q.rolling=!q.rolling;prefs.putBoolean(rollPreference(),q.rolling).flush();}
     public void input(int cmd,float a,float b){
         if(cmd==6){
             if(q.journal)q.journal=false;else paused=!paused;
-            turn=tilt=0;q.brake=false;wind.reset();save();return;
+            turn=tilt=0;q.grip(false);q.brake=false;wind.reset();save();return;
         }
         if(cmd==7){toggleRoll();return;}
         if(cmd==8){soundOn=!soundOn;prefs.putBoolean("sound",soundOn).flush();return;}
@@ -87,6 +88,7 @@ public class HamGame extends ApplicationAdapter {
             case 15:if(wind.key((int)a))q.vault();break;
             case 16:wind.reset();break;
             case 4:turn=a;tilt=b;break;
+            case 17:setGrip(a>0);break;
             case 5:q.brake=a>0;break;
             case 11:q.yaw+=a;q.look=clamp(q.look+b,-1.4f,1.4f);break;
         }
