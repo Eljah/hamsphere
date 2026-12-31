@@ -19,6 +19,13 @@ function installXR(){
   window.addEventListener('unhandledrejection',evt=>probe.errors.push(String(evt.reason)));
   window.addEventListener('error',evt=>probe.errors.push(String(evt.message)));
   const set=(object,key,value)=>Object.defineProperty(object,key,{value,writable:true,configurable:true});
+  // A draw command by itself does not prove that the avatar survived the
+  // mirror clip plane. Compare output in a small central tile around the draw.
+  const portraitTile=gl=>{
+    const [x,y,w,h]=gl.getParameter(gl.VIEWPORT),size=96,tile=new Uint8Array(size*size*4);
+    gl.readPixels(x+(w-size)/2,y+(h-size)/2,size,size,gl.RGBA,gl.UNSIGNED_BYTE,tile);
+    return tile;
+  };
   // Record physical viewport used at draw time. A viewport call on its own
   // is insufficient if the Java renderer subsequently resets it to zero.
   for(const cl of [window.WebGLRenderingContext,window.WebGL2RenderingContext]){
@@ -33,6 +40,17 @@ function installXR(){
             let vp=[...this.getParameter(this.VIEWPORT)].join(',');
             probe.drawing[vp]=(probe.drawing[vp]||0)+1;
             probe.last[vp]=args[1];
+            if(probe.portrait){
+              if(probe.capture&&this.getUniformLocation(this.getParameter(this.CURRENT_PROGRAM),'u_coat')!==null){
+                const before=portraitTile(this),result=orig.apply(this,args),after=portraitTile(this);
+                let pixels=0;
+                for(let i=0;i<before.length;i+=4)
+                  if(before[i]!==after[i]||before[i+1]!==after[i+1]||before[i+2]!==after[i+2])pixels++;
+                probe.coat[vp]=(probe.coat[vp]||0)+pixels;
+                return result;
+              }
+              probe.lastClip[vp]=this.isEnabled(this.SCISSOR_TEST)?[...this.getParameter(this.SCISSOR_BOX)].join(','):null;
+            }
           }else probe.otherTargets++;
         }
         return orig.apply(this,args);
@@ -43,20 +61,22 @@ function installXR(){
   class XRWebGLLayer {
     constructor(session,gl,init={}){
       if(!gl?.canvas) throw Error('Missing original GL context');
-      this.framebufferWidth=468;this.framebufferHeight=216;
+      // Keep the same asymmetric frusta, but capture the portrait with finer detail.
+      const k=this.scale=probe.portrait?3:1;
+      this.framebufferWidth=468*k;this.framebufferHeight=216*k;
       this.session=session;this.gl=gl;this.antialias=false;
-      this.vps={left:{x:6,y:8,width:220,height:196},right:{x:239,y:10,width:220,height:196}};
+      this.vps={left:{x:6*k,y:8*k,width:220*k,height:196*k},right:{x:239*k,y:10*k,width:220*k,height:196*k}};
       this.framebuffer=gl.createFramebuffer();
       const [oldF,oldT,oldR]=[gl.FRAMEBUFFER_BINDING,gl.TEXTURE_BINDING_2D,gl.RENDERBUFFER_BINDING].map(p=>gl.getParameter(p));
       gl.bindFramebuffer(gl.FRAMEBUFFER,this.framebuffer);
       this.tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,this.tex);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,468,216,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,this.framebufferWidth,this.framebufferHeight,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
       gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,this.tex,0);
       this.depth=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,this.depth);
-      gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,468,216);
+      gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,this.framebufferWidth,this.framebufferHeight);
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,this.depth);
       if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('incomplete test FBO');
       gl.bindTexture(gl.TEXTURE_2D,oldT);gl.bindRenderbuffer(gl.RENDERBUFFER,oldR);gl.bindFramebuffer(gl.FRAMEBUFFER,oldF);
@@ -64,23 +84,40 @@ function installXR(){
     getViewport(view){return this.vps[view.eye]}
     static getNativeFramebufferScaleFactor(){return 1}
     read(){
-      const gl=this.gl,all=new Uint8Array(468*216*4),old=gl.getParameter(gl.FRAMEBUFFER_BINDING);
+      const w=this.framebufferWidth,h=this.framebufferHeight,k=this.scale;
+      const gl=this.gl,all=new Uint8Array(w*h*4),old=gl.getParameter(gl.FRAMEBUFFER_BINDING);
       gl.bindFramebuffer(gl.FRAMEBUFFER,this.framebuffer);
-      gl.readPixels(0,0,468,216,gl.RGBA,gl.UNSIGNED_BYTE,all);
+      gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,all);
       gl.bindFramebuffer(gl.FRAMEBUFFER,old);
-      const pixels=(v)=>{let b=[];for(let y=0;y<v.height;y++)for(let x=0;x<v.width;x++){
-        let i=4*((y+v.y)*468+v.x+x);b.push(all[i],all[i+1],all[i+2]);
+      const pixels=(v)=>{let b=[];for(let y=0;y<v.height;y+=k)for(let x=0;x<v.width;x+=k){
+        let i=4*((y+v.y)*w+v.x+x);b.push(all[i],all[i+1],all[i+2]);
       }return b};
       const left=pixels(this.vps.left),right=pixels(this.vps.right);
       const avg=b=>b.reduce((a,b)=>a+b,0)/b.length;
       const spread=b=>{let m=avg(b);return Math.sqrt(avg(b.map(v=>(v-m)**2)))};
       const diff=avg(left.map((v,i)=>Math.abs(v-right[i])));
       const count=b=>{let s=new Set();for(let i=0;i<b.length;i+=3)s.add((b[i]<<16)+(b[i+1]<<8)+b[i+2]);return s.size};
-      const canvas=document.createElement('canvas');canvas.width=468;canvas.height=216;
-      const ctx=canvas.getContext('2d'),im=ctx.createImageData(468,216);
-      for(let i=0;i<216;i++)im.data.set(all.subarray(i*468*4,(i+1)*468*4),(215-i)*468*4);
+      const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+      const ctx=canvas.getContext('2d'),im=ctx.createImageData(w,h);
+      for(let i=0;i<h;i++)im.data.set(all.subarray(i*w*4,(i+1)*w*4),(h-1-i)*w*4);
       ctx.putImageData(im,0,0);
-      return {distinct:[count(left),count(right)],sd:[spread(left),spread(right)],diff,image:canvas.toDataURL(),err:gl.getError()};
+      // The reflected shell is ~42 px across at scale 1. Ignore the HUD and
+      // the large foreground hands by sampling only inside that circle.
+      let motion;
+      if(probe.portrait){
+        if(this.before)motion=Object.values(this.vps).map((v,j)=>{
+          const cx=v.x+(110+(j===0?7:-7))*k,cy=v.y+98*k;
+          let changed=0;
+          for(let y=-19*k;y<=19*k;y++)for(let x=-19*k;x<=19*k;x++){
+            if(x*x+y*y>(19*k)**2)continue;
+            const i=4*((cy+y)*w+cx+x);
+            if(Math.abs(all[i]-this.before[i])+Math.abs(all[i+1]-this.before[i+1])+Math.abs(all[i+2]-this.before[i+2])>35)changed++;
+          }
+          return changed;
+        });
+        this.before=all;
+      }
+      return {distinct:[count(left),count(right)],sd:[spread(left),spread(right)],diff,motion,image:canvas.toDataURL(),err:gl.getError()};
     }
   }
   const pose=(x,y,z,yaw=0)=>({
@@ -127,20 +164,21 @@ function installXR(){
         })
       }
     }
-    tick({angle=Math.PI/2,yaw=0,shot=false,noHead=false,lost=null}={}){
+    tick({angle=Math.PI/2,yaw=0,shot=false,noHead=false,lost=null,handY=null,elapsed=40}={}){
       if(this.ended||this.queue.size!==1)throw Error('Expected one live RAF. Got '+this.queue.size+' ended='+this.ended);
-      let [idx,raf]=this.queue.entries().next().value;this.queue.delete(idx);this.time+=40;
+      let [idx,raf]=this.queue.entries().next().value;this.queue.delete(idx);this.time+=elapsed;
       const frame={session:this,predictedDisplayTime:this.time,
         getViewerPose:()=>noHead?null:this.getViewer(yaw),
         getPose:(space,base)=>{
           const s=space.name==='left'?-1:1;probe.poses.push(space.name);
           if(space.name===lost)return null;
+          if(s<0&&handY!==null)return {transform:pose(-.38,handY,-.42),emulatedPosition:false};
           return {transform:pose(s*(.22-.145*Math.cos(angle)),1.24+.145*Math.sin(angle),-.47),emulatedPosition:false}
         }};
-      probe.drawing={};probe.last={};probe.otherTargets=0;
+      probe.drawing={};probe.last={};probe.otherTargets=0;probe.capture=shot;probe.coat={};probe.lastClip={};
       raf(this.time,frame);
       const draw=probe.drawing;probe.drawing=null;probe.frames++;
-      return {draw,hud:probe.last,other:probe.otherTargets,shot:shot?this.renderState.baseLayer.read():null};
+      return {draw,hud:probe.last,coat:probe.coat,lastClip:probe.lastClip,other:probe.otherTargets,shot:shot?this.renderState.baseLayer.read():null};
     }
   }
   class XRSystem extends EventTarget{
@@ -180,13 +218,18 @@ async function main(){
   await page.addInitScript(installXR);
   async function until(state){await page.waitForFunction(s=>probe.states.at(-1)?.[0]===s,state)}
   async function running(n){await page.waitForFunction(n=>{if(probe.states.at(-1)?.[0]==='error')throw Error(probe.states.at(-1)[1]);return probe.sessions.length>=n&&probe.session?.queue?.size===1},n)}
-  function validate(frame,name){
+  function validate(frame,name,portrait=false){
     const {shot,draw}=frame;const {image,...stats}=shot;
     save(name,image);
-    console.log(name,draw,stats,frame.hud);
+    console.log(name,draw,stats,frame.hud,portrait?frame.coat:'');
     assert.equal(shot.err,0,'WebGL error');
-    assert.ok(draw['6,8,220,196']>3,'Draws left viewport');
-    assert.ok(draw['239,10,220,196']>3,'Draws right viewport');
+    for(const eye of portrait?['18,24,660,588','717,30,660,588']:['6,8,220,196','239,10,220,196']){
+      assert.ok(draw[eye]>3,'Draws viewport '+eye);
+      if(portrait){
+        assert.ok(frame.coat[eye]>100,'Visible textured hamster mesh in '+eye);
+        assert.equal(frame.lastClip[eye],eye,'Restore scissor before HUD for '+eye);
+      }
+    }
     assert.ok(shot.distinct.every(n=>n>80),'Both rendered eyes must survive side-by-side clears');
     assert.ok(shot.diff>.5,'Different images for left and right eyes');
   }
@@ -285,11 +328,17 @@ async function main(){
     assert.equal(fields[first],'0');
     const x=+fields[first+1],z=+fields[first+3];
     fields.splice(8,3,x,z+.29,0);
-    await page.addInitScript(({key,value})=>localStorage.setItem(key,value),{key:slot,value:fields.join(',')});
-    await page.reload();
-    await page.locator('#vrEnter').waitFor({state:'visible'});
-    await page.evaluate(()=>probe.block=false);
-    await page.locator('#vrEnter').click();await running(1);
+    await page.addInitScript(key=>{
+      if(sessionStorage.fixture)localStorage.setItem(key,sessionStorage.fixture);
+    },slot);
+    async function replay(portrait=false){
+      await page.evaluate(value=>sessionStorage.fixture=value,fields.join(','));
+      await page.reload();
+      await page.locator('#vrEnter').waitFor({state:'visible'});
+      await page.evaluate(v=>{probe.block=false;probe.portrait=v},portrait);
+      await page.locator('#vrEnter').click();await running(1);
+    }
+    await replay();
     const grip=await page.evaluate(async()=>{
       const s=probe.session;
       s.tick();s.pressed('right',0,false);s.tick();
@@ -314,6 +363,24 @@ async function main(){
     assert.equal(after[3],fields[3],'Grip must never add a paw stroke');
     assert.ok(+after[first+1]>x+.10,'Ball should stay to the right after turning, releasing and facing forward');
     console.log('Grip displacement',+after[first+1]-x);
+    assert.deepEqual(await page.evaluate(()=>probe.errors),[]);
+    // Face the hall mirror from 34 cm. Keep the simulation clock fixed
+    // between exposures, moving only the left controller in tracked space.
+    fields[1]='6';fields.splice(8,3,2.13,5.02,Math.PI/2);
+    await replay(true);
+    const views=await page.evaluate(async()=>{
+      const s=probe.session;
+      s.tick();s.pressed('right',0,false);
+      for(let i=0;i<6;i++)s.tick({handY:1.16});
+      const still=s.tick({handY:1.16,shot:true});
+      const raised=s.tick({handY:1.70,elapsed:0,shot:true});
+      await s.end();
+      return {still,raised};
+    });
+    validate(views.still,'mirror',true);validate(views.raised,'mirror-paw',true);
+    assert.ok(views.raised.shot.motion.every(n=>n>12),'The reflected paw must move in both eyes');
+    await until('ended');
+    assert.equal(await page.evaluate(()=>lastScreen.room),6);
     assert.deepEqual(await page.evaluate(()=>probe.errors),[]);
     assert.deepEqual(issues,[]);
     console.log('XR smoke test PASSED');

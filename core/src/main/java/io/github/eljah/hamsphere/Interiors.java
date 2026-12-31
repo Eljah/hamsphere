@@ -1019,7 +1019,10 @@ public final class Interiors {
                 for(int s:SIDES) {
                     at(3.3*i+2.19*s,1.88,.037,0); sconce(); end();
                 }
-                at(3.30*i,1.84,.046,0);
+                // Free the last wall bay beside door 2 for the floor mirror.
+                boolean besideMirror=side>0&&i>0;
+                at(besideMirror?2.75:3.30*i,1.84,.046,0);
+                if(besideMirror&&(wing==1||wing==2)) g.scale(.79f,1,1);
                 if(wing==1) {
                     b(0,0,.01,3.35,1.55,.031,TRIM);
                     b(0,0,.036,3.26,1.46,.024,GLOW|0xbce4ea);
@@ -1089,6 +1092,55 @@ public final class Interiors {
                 tube(0,2.434,0,.124,.017,BRASS);
             }
             end();
+        }
+    }
+
+    /** In local coordinates the silvered surface faces +Z at z=0.
+     * The low sill leaves the whole hamster visible even at floor level. */
+    private void mirrorFrame(double width,double depth) {
+        double a=HallMirror.HALF, h=HallMirror.HIGH, sill=HallMirror.LOW;
+        int gilt=METAL|0xffd377, enamel=room==27?0x344573:0x115552;
+        b(0,h/2,-depth*.25,width,h,depth*.50-.008,DARK);
+        b(0,sill/2,.002,2*a,sill,.043,WALNUT);
+        b(0,sill-.004,.023,2*a,.006,.009,gilt);
+        b(0,h+.039,0,width,.078,depth*.68,WALNUT);
+        b(0,h+.045,.027,width,.026,.008,DARK);
+        b(0,h+.008,.028,width,.012,.008,gilt);
+        b(0,h+.074,.007,width,.009,.028,BRASS);
+        g.detail(8);
+        for(int s:SIDES) {
+            double x=s*(a+.036);
+            b(x,h/2,0,.072,h,.052,WALNUT);
+            b(x,h/2,.025,.028,h,.008,DARK);
+            b(s*(a+.008),h/2,.024,.012,h,.016,gilt);
+            b(s*(a+.064),h/2,.025,.009,h,.012,BRASS);
+            for(int j=0;j<3;j++){
+                double y=j==0?.147:j==1?h/2:h-.072;
+                at(x,y,.029,0);g.rz(45);
+                b(0,0,0,.036,.036,.008,BRASS);
+                b(0,0,.005,.024,.024,.006,enamel);
+                end();
+            }
+            b(x,.046,.005,.072,.092,.065,DARK);
+            b(x,.079,.008,.072,.012,.063,BRASS);
+            for(int i=0;i<4;i++){
+                // Gilt rays spread across the crest from the paw medallion.
+                double dx=s*(.12+.103*i);
+                at(dx,h+.045,.032,0);g.rz(-s*26);
+                e(0,0,0,.058-.005*i,.009,.004,gilt);
+                end();
+            }
+        }
+        double y=h+.102;
+        g.detail(24);
+        rod(0,y,-.025,0,y,.023,.098,WALNUT);
+        rod(0,y,.023,0,y,.029,.089,BRASS);
+        rod(0,y,.029,0,y,.033,.077,enamel);
+        g.detail(10);
+        e(0,y-.017,.033,.034,.025,.006,gilt);
+        for(int s:SIDES) {
+            e(.014*s,y+.029,.033,.011,.016,.006,gilt);
+            e(.040*s,y+.012,.033,.010,.014,.006,gilt);
         }
     }
 
@@ -1212,6 +1264,7 @@ public final class Interiors {
                     rod(.041,.827,-.063,.227,.827,.078,.009,INK);
                 }
                 break;
+            case HALL_MIRROR: mirrorFrame(w,d); break;
             case HALL_VASE:
                 b(0,.336,0,.293,.672,.297,WALNUT);
                 for(int i=0;i<2;i++) b(0,.039+i*.647,0,.395,.076,.401,OAK);

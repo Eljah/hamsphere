@@ -13,11 +13,11 @@ trap 'rm -rf "$root"' EXIT
 <script>
 try {
  const gl=document.createElement("canvas").getContext("webgl");
- for(const [v,f] of [["scene.vert","scene.frag"],["scene.vert","depth.frag"],["shell.vert","shell.frag"]]){
+ for(const [v,f] of [["scene.vert","scene.frag"],["scene.vert","depth.frag"],["shell.vert","shell.frag"],["silver.vert","silver.frag"],["hamster.vert","hamster.frag"],["globe.vert","globe.frag"],["scene.vert","reflection"]]){
    const p=gl.createProgram();
    for(const name of [v,f]){
      const s=gl.createShader(name===v?gl.VERTEX_SHADER:gl.FRAGMENT_SHADER);
-     gl.shaderSource(s,document.getElementById(name).textContent);gl.compileShader(s);
+     gl.shaderSource(s,name==='reflection'?'#define MIRROR_PASS\n'+document.getElementById('scene.frag').textContent:document.getElementById(name).textContent);gl.compileShader(s);
      if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(name+" "+gl.getShaderInfoLog(s));
      gl.attachShader(p,s);
    }

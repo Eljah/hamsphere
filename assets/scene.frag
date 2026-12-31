@@ -7,6 +7,9 @@ uniform vec3 u_eye, u_pet, u_toy;
 uniform sampler2D u_depth;
 uniform sampler2D u_noise;
 uniform float u_flash, u_hands;
+#ifdef MIRROR_PASS
+uniform vec4 u_player;
+#endif
 float noise(vec2 v){return texture2D(u_noise,v/128.).r;}
 float compareZ(vec2 off){
  vec2 d=texture2D(u_depth,S.xy+off/1536.).rg;
@@ -18,6 +21,9 @@ float wood(vec2 uv){
  return .975+.095*n+.025*rings+.155*(noise(uv*vec2(8.,274.))-.5);
 }
 void main(){
+#ifdef MIRROR_PASS
+ if(P.x>=u_player.w)discard;
+#endif
  vec3 n=normalize(N),v=normalize(u_eye-P);
  if(dot(n,v)<0.)n=-n;
  vec3 base=C.rgb;
@@ -62,6 +68,10 @@ void main(){
  col+=vec3(1.,.86,.65)*shiny*pow(max(dot(n,normalize(l+v)),0.),26.)*(.4+.85*shade);
  if(mat==3.)col+=shiny*vec3(.38,.36,.3)*pow(1.-max(0.,dot(n,v)),2.);
  if(P.y<.06){
+#ifdef MIRROR_PASS
+    vec2 ham=(P.xz-u_player.xz)*vec2(8.,9.);
+    col*=1.-.59*exp(-dot(ham,ham))*clamp(1.25-2.*u_player.y,0.,1.);
+#endif
     vec2 r=(P.xz-u_pet.xz)*vec2(5.7,3.95);
     col*=1.-.49*exp(-dot(r,r))*clamp(1.-u_pet.y,0.,1.);
     vec2 foot=(P.xz-u_toy.xz)*vec2(8.,9.);

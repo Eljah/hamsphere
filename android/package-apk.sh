@@ -69,6 +69,6 @@ grep -Fq 'com.oculus.intent.category.VR' "$out/manifest.txt"
 for name in QuestActivity HamGame Quest; do
     grep -Fq "Lio/github/eljah/hamsphere/$name;" "$out/dex.txt"
 done
-for file in lib/arm64-v8a/{libgdx,libopenxr_loader,libhamsphere}.so assets/fx{1..7}.wav assets/vr.{fnt,png} assets/{scene.vert,scene.frag,depth.frag,shell.vert,shell.frag}; do
+for file in lib/arm64-v8a/{libgdx,libopenxr_loader,libhamsphere}.so assets/fx{1..7}.wav assets/vr.{fnt,png} assets/{scene.vert,scene.frag,depth.frag,shell.vert,shell.frag} assets/{silver,hamster,globe}.{vert,frag} assets/hamster.{bin,jpg}; do
     unzip -tq target/HamSphere.apk "$file" >/dev/null
 done

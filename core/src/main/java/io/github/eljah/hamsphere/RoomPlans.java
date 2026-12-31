@@ -4,6 +4,7 @@ import static io.github.eljah.hamsphere.RoomPlans.Item.*;
 
 /** The same placement list drives 3D props and collisions at paw height. */
 final class RoomPlans {
+    private static final float HALL_WALL=2.51f;
     enum Item {
         // Width, depth, supporting surface height. Smaller raised parts use local X/Z.
         PIANO(1.70,.76,.81,top(0,-.15,1.67,.45,1.35)), DRUMS(1.40,.95,.71),
@@ -35,6 +36,9 @@ final class RoomPlans {
         PROJECTOR(.84,.67,.916,top(0,0,.65,.36,1.56)), TELESCOPE(1.07,1.03,1.47),
         ATLAS(1.44,.74,.801,top(-.362,0,.38,.38,1.58)),
         CLOTHES(2.09,.6,2.225), BOOTS(1.36,.45,.775), HALL_VASE(.43,.42,1.246),
+        // Centre the frame on the optical plane. Its moulding and backing
+        // project equally far on either side, with the collision face in front.
+        HALL_MIRROR(2*HallMirror.HALF+.144,2*(HALL_WALL-HallMirror.X),HallMirror.HIGH+.20),
         HALL_SEAT(1.70,.47,.494,top(-.80,0,.08,.44,.76),top(.80,0,.08,.44,.76));
 
         final float width,depth,height;
@@ -52,7 +56,7 @@ final class RoomPlans {
         final float x,z,yaw;
         Placement(Item type,int side,double distance,boolean hall) {
             this.type=type;
-            x=side*((hall?2.51f:3.15f)-type.depth*.5f);
+            x=side*((hall?HALL_WALL:3.15f)-type.depth*.5f);
             z=(float)distance;
             yaw=-90*side;
         }
@@ -84,7 +88,8 @@ final class RoomPlans {
                  right(CHINA,-2.72),right(TABLE,-.43),right(DINER,1.18),right(BUFFET,2.60));
         place(5, left(GUITAR,-2.97), left(DRUMS,-1.49),left(FLOORLAMP,-.19),left(CHAIR,.85),left(RECORDS,2.64),
                  right(SPEAKER,-3.02),right(PIANO,-1.71),right(WORKSTOOL,-.28),right(SPEAKER,.47),right(SOFA,2.13));
-        place(6, hall(HALL_VASE,-1,-8.54),hall(HALL_SEAT,-1,-3.30),hall(HALL_VASE,1,-3.30),
+        place(6, hall(HALL_MIRROR,1,HallMirror.Z),
+                 hall(HALL_VASE,-1,-8.54),hall(HALL_SEAT,-1,-3.30),hall(HALL_VASE,1,-3.30),
                  hall(HALL_VASE,-1,3.30),hall(HALL_SEAT,1,3.30),hall(HALL_VASE,1,8.54));
 
         place(7, left(DINER,-2.95),left(TABLE,-1.24),left(DINER,.57),left(DINER,1.29),left(BUFFET,2.71),
@@ -99,9 +104,10 @@ final class RoomPlans {
                  right(TOWELS,-2.7),right(WASHSTAND,-1.09),right(WASHSTAND,.18),right(TOWELS,2.50));
         place(12,left(DOLLHOUSE,-2.73),left(TRACK,-1.16),left(BLOCKS,.34),left(CHAIR,1.68),left(GAME,2.9),
                  right(GAME,-2.77),right(GAME,-1.69),right(BOXES,-.29),right(SOFA,1.88));
-        place(13,hall(HALL_VASE,-1,-8.54),hall(HALL_VASE,1,-8.54),hall(HALL_VASE,-1,-4.31),
+        place(13, hall(HALL_MIRROR,1,HallMirror.Z),
+                 hall(HALL_VASE,-1,-8.54),hall(HALL_VASE,1,-8.54),hall(HALL_VASE,-1,-4.31),
                  hall(HALL_SEAT,1,-3.3),hall(HALL_VASE,-1,-1.68),hall(HALL_VASE,1,2.34),
-                 hall(HALL_SEAT,-1,3.3),hall(HALL_VASE,1,4.86),hall(HALL_VASE,1,8.54),hall(HALL_VASE,-1,8.54));
+                 hall(HALL_SEAT,-1,3.3),hall(HALL_VASE,-1,4.86),hall(HALL_VASE,1,8.54),hall(HALL_VASE,-1,8.54));
 
         place(14,left(BOXES,-3),left(EASEL,-1.70),left(WORKSTOOL,-.61),left(PALETTE,.59),left(EASEL,2.32),
                  right(BOXES,-2.93), right(BUREAU,-1.26), right(EASEL,.4),right(PALETTE,2.13));
@@ -115,7 +121,8 @@ final class RoomPlans {
                  right(PUNCH,-2.51),right(WEIGHTS,-.37),right(BENCH,1.43),right(BASKET,2.93));
         place(19,left(TREE,-2.81),left(CHAIR,-1.67),left(TEA,-.24),left(CHAIR,1.13),left(CHINA,2.63),
                  right(SAMOVAR,-2.83),right(CHINA,-1.22),right(TEA,.61),right(CHAIR,2.15),right(TREE,3.12));
-        place(20,hall(HALL_SEAT,1,-8.54),hall(HALL_VASE,-1,-3.3),hall(HALL_SEAT,1,-3.3),
+        place(20, hall(HALL_MIRROR,1,HallMirror.Z),
+                 hall(HALL_SEAT,1,-8.54),hall(HALL_VASE,-1,-3.3),hall(HALL_SEAT,1,-3.3),
                  hall(HALL_SEAT,-1,3.3),hall(HALL_VASE,1,3.3),hall(HALL_SEAT,-1,8.54));
 
         place(21,left(CORAL,-2.78),left(AQUARIUM,-.49),left(BASKET,1.32),left(CORAL,2.62),
@@ -128,7 +135,8 @@ final class RoomPlans {
                  right(BOOKSHELF,-2.55),right(GLOBE,-1.14),right(ATLAS,.41),right(CHAIR,2.34),right(FLOORLAMP,3.2));
         place(25,left(RACK,-2.94),left(BOOTS,-1.76),left(BASKET,-.21),left(MANNEQUIN,.62),left(CLOTHES,2.36),
                  right(CLOTHES,-2.35),right(CLOTHES,-.06),right(BOOTS,1.87),right(RACK,3.09));
-        place(27,hall(HALL_VASE,1,-8.5),hall(HALL_SEAT,-1,-3.3),hall(HALL_VASE,1,-3.3),
+        place(27, hall(HALL_MIRROR,1,HallMirror.Z),
+                 hall(HALL_VASE,1,-8.5),hall(HALL_SEAT,-1,-3.3),hall(HALL_VASE,1,-3.3),
                  hall(HALL_SEAT,1,3.3),hall(HALL_VASE,-1,3.3),hall(HALL_VASE,-1,8.5));
     }
 }

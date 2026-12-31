@@ -17,6 +17,7 @@ final class Renderer implements Disposable {
     private final Mesh quad=new Mesh(true,4,0,new VertexAttribute(VertexAttributes.Usage.Position,2,"a_position"));
     private final FrameBuffer shadow;
     private Texture noise;
+    private HallMirror mirror;
     private int loaded=-1;
     float targetX,targetY;
     boolean visible;
@@ -37,7 +38,7 @@ final class Renderer implements Disposable {
         noise.setFilter(Texture.TextureFilter.MipMapLinearLinear,Texture.TextureFilter.Linear);
         noise.setWrap(Texture.TextureWrap.Repeat,Texture.TextureWrap.Repeat);
     }
-    private static ShaderProgram program(String v,String f){
+    static ShaderProgram program(String v,String f){
         ShaderProgram shader=new ShaderProgram(Gdx.files.internal(v),Gdx.files.internal(f));
         if(!shader.isCompiled())throw new IllegalStateException(shader.getLog());
         return shader;
@@ -61,6 +62,10 @@ final class Renderer implements Disposable {
             Gdx.gl.glDisable(GL_BLEND);Gdx.gl.glDisable(GL_CULL_FACE);Gdx.gl.glEnable(GL_DEPTH_TEST);
             Gdx.gl.glDepthMask(true);Gdx.gl.glClearColor(1,1,1,1);Gdx.gl.glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
             depth.bind();depth.setUniformMatrix("u_mvp",sun);home.render(depth);shadow.end();loaded=s.room;
+        }
+        if(House.hallId(s.room)){
+            if(mirror==null)mirror=new HallMirror();
+            mirror.pose(s,head,left,right,wind);
         }
         actors.clear();Props.moving(actors,s);actors.upload(false);
         pet.set(s.petX,s.petY,s.petZ);
@@ -105,15 +110,14 @@ final class Renderer implements Disposable {
         Gdx.gl.glViewport(x,y,width,height);
         Gdx.gl.glDisable(GL_CULL_FACE);Gdx.gl.glDisable(GL_BLEND);
         Gdx.gl.glDepthMask(true);Gdx.gl.glEnable(GL_DEPTH_TEST);Gdx.gl.glDepthFunc(GL_LESS);
-        Gdx.gl.glClearColor(.79f,.89f,.98f,1);Gdx.gl.glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        Gdx.gl.glClearColor(.79f,.89f,.98f,1);
         vp.set(projection).mul(view);
         visible=false;
-        noise.bind(1);shadow.getColorBufferTexture().bind(0);
-        scene.bind();scene.setUniformi("u_depth",0);scene.setUniformi("u_noise",1);
-        scene.setUniformMatrix("u_sun",sun);scene.setUniformMatrix("u_mvp",vp);
-        scene.setUniformf("u_toy",s.toyX,0f,s.toyZ);
-        scene.setUniformf("u_pet",pet);scene.setUniformf("u_eye",eye);scene.setUniformf("u_flash",s.flash);scene.setUniformf("u_hands",0);
-        home.render(scene);actors.render(scene);
+        if(House.hallId(s.room)&&mirror.begin(vp,eye,x,y,width,height)){
+            world(s,mirror.room,mirror.reflected,mirror.virtualEye);
+            mirror.finish(s,vp,ball);
+        }else Gdx.gl.glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        world(s,scene,vp,eye);
         Gdx.gl.glDisable(GL_DEPTH_TEST);Gdx.gl.glEnable(GL_BLEND);
         Gdx.gl.glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
         ray.set(view).setTranslation(0,0,0);ray.mulLeft(projection).inv();
@@ -124,7 +128,18 @@ final class Renderer implements Disposable {
         scene.setUniformf("u_hands",1);scene.setUniformf("u_eye",0,0,0);hands.render(scene);
         Gdx.gl.glDisable(GL_DEPTH_TEST);
     }
+    private void world(Quest s,ShaderProgram shader,Matrix4 camera,Vector3 eye){
+        noise.bind(1);shadow.getColorBufferTexture().bind(0);
+        shader.bind();shader.setUniformi("u_depth",0);shader.setUniformi("u_noise",1);
+        shader.setUniformMatrix("u_sun",sun);shader.setUniformMatrix("u_mvp",camera);
+        shader.setUniformf("u_toy",s.toyX,0f,s.toyZ);
+        shader.setUniformf("u_pet",pet);shader.setUniformf("u_eye",eye);
+        shader.setUniformf("u_flash",s.flash);shader.setUniformf("u_hands",0);
+        if(shader!=scene)shader.setUniformf("u_player",s.x,s.y,s.z,HallMirror.X);
+        home.render(shader);actors.render(shader);
+    }
     @Override public void dispose(){
+        if(mirror!=null)mirror.dispose();
         home.dispose();actors.dispose();hands.dispose();noise.dispose();quad.dispose();shadow.dispose();
         scene.dispose();depth.dispose();glass.dispose();
     }

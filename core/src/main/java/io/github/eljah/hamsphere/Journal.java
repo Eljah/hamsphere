@@ -82,6 +82,7 @@ final class Journal {
             q.objective=TITLES[id]+" · "+a.done()+" / "+a.sockets.size();
             q.clue="Номер на грузе указывает дверь. Два замка в дальнем торце открывают проход после решения всех комнат.";
             if(id==27)q.clue="Для спальни открой пять комнат мансарды, закати перламутр в торцевое гнездо и доставь компас.";
+            q.clue+=" Зеркало между дверями № 2 и № 4.";
             q.detail="В коридоре кот. Крадись одиночными толчками, ускоряйся, когда он услышит шум.";
             for(Piece p:a.sockets)if(!p.placed&&q.status(p.origin)>0){
                 q.detail=p.name+" · "+NAMES[p.room]+" → "+destination(p);break;
