@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#20272c">
 <title>HamSphere · Тайные ходы</title>
 <link rel="icon" href="hamster.svg">
-<link rel="stylesheet" href="game.css?v=5">
+<link rel="stylesheet" href="game.css?v=6">
 </head>
 <body>
 <div id="embed-ham"></div>
@@ -25,9 +25,9 @@
 <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
 <symbol id="tick" viewBox="0 0 24 24"><path stroke-width="3.2" d="m4 13 5 5L20 6"/></symbol>
 <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
-<symbol id="loop" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-4-7m1-3 4 6-7 1"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m5 6 7 6 7-6M5 13l7 6 7-6"/></symbol>
 <symbol id="grip" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M8 3H6L2 8v8l4 5h2M16 3h2l4 5v8l-4 5h-2"/></symbol>
-<symbol id="brake" viewBox="0 0 24 24"><path d="M5 8v8m14-8v8M9 6v12m6-12v12"/></symbol>
+<symbol id="brakeIcon" viewBox="0 0 24 24"><path d="M5 8v8m14-8v8M9 6v12m6-12v12"/></symbol>
 </defs></svg>
 <div id="loader"><img src="hamster.svg" alt=""><b>Ham<span>Sphere</span></b><small id="loadtext">Отпираем дом…</small></div>
 <div id="hud" hidden>
@@ -48,22 +48,25 @@
   <div class="stats"><span title="Решённые комнаты"><svg><use href="#door"/></svg><b id="count"></b></span><span title="Время в игре"><svg><use href="#clock"/></svg><b id="time"></b></span><span title="Удары кота" id="alert"><svg><use href="#cat"/></svg><b id="hits"></b></span></div>
  </section>
  <div id="notice"><div id="toast" role="status" hidden></div><span id="near" hidden></span></div>
+ <div id="paws">
+  <div class="pawTrack glass" data-paw="0" role="img" aria-label="Левая лапка. Тяни вниз для толчка.">
+   <svg class="direction"><use href="#down"/></svg><span><svg><use href="#paw"/></svg></span>
+  </div>
+  <div class="pawTrack glass" data-paw="1" role="img" aria-label="Правая лапка. Тяни вниз для толчка.">
+   <svg class="direction"><use href="#down"/></svg><span><svg><use href="#paw"/></svg></span>
+  </div>
+ </div>
  <div id="controls" class="glass">
-  <span><kbd id="ql">Q</kbd><kbd id="er">E</kbd>Лапки</span>
+  <span><svg><use href="#down"/></svg>Тяни лапки вниз</span>
   <span><kbd>A</kbd><kbd>D</kbd>Поворот</span>
   <span><kbd id="grabKey">G</kbd>Держать груз</span>
   <span><kbd>S</kbd>Тормоз</span>
-  <span><svg><use href="#loop"/></svg>Прыжок — круг ПКМ</span>
  </div>
  <div id="mobile">
-  <button data-paw="0" aria-label="Левая лапка"><svg><use href="#paw"/></svg></button>
   <button id="grab" aria-label="Удерживать груз" aria-pressed="false"><svg><use href="#grip"/></svg>Хват</button>
-  <button id="wheel" aria-label="Проведи полный круг для прыжка"><svg><use href="#loop"/></svg>Круг</button>
-  <button id="brake" aria-label="Тормоз"><svg><use href="#brake"/></svg>Стоп</button>
-  <button data-paw="1" aria-label="Правая лапка"><svg><use href="#paw"/></svg></button>
+  <span>Тяни лапки вниз</span>
+  <button id="brake" aria-label="Тормоз"><svg><use href="#brakeIcon"/></svg>Стоп</button>
  </div>
- <svg id="trail" width="100%" height="100%" hidden><polyline id="trace"/></svg>
- <div id="wind" class="glass" hidden><svg viewBox="0 0 50 50"><circle cx="25" cy="25" r="20"/><circle class="charge" id="arc" cx="25" cy="25" r="20" pathLength="100"/><use href="#paw" x="14" y="14" width="22" height="22"/></svg><span id="rotation">0°</span></div>
 </div>
 <div id="journal" class="layer" hidden role="dialog" aria-modal="true" aria-label="Журнал и план дома">
  <article class="book">
@@ -104,10 +107,10 @@
   <h2 id="title">Пауза</h2>
   <div id="manual">
    <p>Перекатывай грузы между комнатами. При столкновении с котом вас обоих отбросит. Уходи, пока кот приходит в себя.</p>
-   <p class="desktop"><strong>Q / E</strong> — левая и правая лапки. Часто жми их по очереди или повторно нажимай <strong>W</strong>. Поворачивайся мышью с зажатой левой кнопкой или клавишами <strong>A / D</strong>. Тормози на <strong>S</strong>. Для поворота с грузом удерживай <strong>G</strong>. Отпусти, чтобы оставить груз.</p>
-   <p class="desktop"><strong>Для прыжка</strong> зажми правую кнопку мыши и очерти полный круг. С клавиатуры удерживай Shift и нажимай <strong>↑ → ↓ ← ↑</strong> по порядку.</p>
-   <p class="touch"><strong>Жми лапки по очереди.</strong> Держи кнопку <strong>«Хват»</strong> рядом с грузом, а другим пальцем поворачивай камеру. Отпусти кнопку, чтобы оставить груз. Для прыжка проведи полный круг, начав на кнопке «Круг».</p>
-   <p>Подведи <strong>трамплин</strong> к кругу со стрелкой у подъёма. Когда он закрепится, заберись на него и прыгай.</p>
+   <p><strong>Тяни лапки вниз</strong>, чтобы оттолкнуться от дна шара. Веди лапку вверх и повторяй. Можно двигать одной лапкой или чередовать обе.</p>
+   <p class="desktop">Для поворота веди мышью с зажатой левой кнопкой или нажимай <strong>A</strong> и <strong>D</strong>. Тормози на <strong>S</strong>. Для поворота с грузом удерживай <strong>G</strong>.</p>
+   <p class="touch">Веди пальцем по экрану, чтобы повернуться. С грузом удерживай <strong>«Хват»</strong> и поворачивайся другим пальцем. Для торможения держи <strong>«Стоп»</strong>.</p>
+   <p>Подвинь треугольный <strong>пандус</strong> к выступу. Зайди со стороны низкого края и закатись по склону.</p>
    <p><strong>Журнал</strong> хранит план дома, условия открытия дверей и подсказки. <span class="desktop">Открой его клавишей J или Tab.</span></p>
    <p>Если груз застрял, нажми «Вернуть вещи и шар»<span class="desktop"> или R</span>. Шар вернётся ко входу, а свободные грузы этой комнаты — на исходные места.</p>
    <button id="spin" data-cmd="7"></button>
@@ -133,9 +136,9 @@
  </div>
  <p id="vrMessage" role="status" aria-live="polite"></p>
  <div id="vrTips">
-  <p><svg><use href="#paw"/></svg><span><strong>Беги</strong>, чередуя нажатия курков. Нажми на стик, чтобы затормозить.</span></p>
+  <p><svg><use href="#paw"/></svg><span>Опусти руки ниже груди. По очереди <strong>толкай дно шара</strong> вниз и к себе, затем возвращай руки вперёд.</span></p>
   <p><svg><use href="#grip"/></svg><span>Чтобы <strong>удержать груз</strong> на повороте, зажми боковую кнопку средним пальцем.</span></p>
-  <p><svg><use href="#loop"/></svg><span>Для <strong>прыжка</strong> опиши каждой рукой круг на 360° за 3&nbsp;секунды.</span></p>
+  <p><svg><use href="#brakeIcon"/></svg><span>Для поворота отклони <strong>правый стик</strong>. Нажми на стик, чтобы затормозить.</span></p>
   <p><svg><use href="#book"/></svg><span><strong>A</strong> открывает журнал. <strong>Y</strong> — выход из&nbsp;VR.</span></p>
  </div>
  <button id="vrEnter" class="cta" autofocus><svg><use href="#vr"/></svg><span>Войти в VR</span></button>
@@ -146,5 +149,5 @@
 </dialog>
 <button id="vrExit" class="glass" hidden><svg><use href="#vr"/></svg>Выйти из VR</button>
 <noscript>Для игры нужны JavaScript и WebGL.</noscript>
-<script src="ui.js?v=5"></script><script src="xr.js?v=5"></script><script src="ham/ham.nocache.js?v=5"></script>
+<script src="ui.js?v=6"></script><script src="xr.js?v=6"></script><script src="ham/ham.nocache.js?v=6"></script>
 </body></html>
