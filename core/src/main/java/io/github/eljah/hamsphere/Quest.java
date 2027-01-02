@@ -9,7 +9,7 @@ public final class Quest extends House.Body {
     public static final String[] ROOMS=NAMES;
     public static final String[] WINGS={"Парадное крыло","Садовое крыло","Крыло мастеров","Мансарда"};
     public static final int TAP=1,FOUND=2,THUD=3,OPEN=4,LEFT=5,RIGHT=6,FAIL=7;
-    public int room,strokes,jumps,cleared,misses,sound,plate=-1;
+    public int room,strokes,cleared,misses,sound,plate=-1;
     public float yaw,look,spin,bank,turns,sideTurns,clock,gripL,gripR,wheelL,wheelR;
     public float toyX,toyZ,petX,petY,petZ,petYaw,petSpeed,flash,messageTime,alert;
     public boolean won,free,brake,rolling=true,journal;
@@ -24,11 +24,10 @@ public final class Quest extends House.Body {
     final Piece[] active=new Piece[32];
     int count;
     private float since,remaining,infoTime,doorTime,backX,backZ,backYaw;
-    private int last;
     boolean dirty,falling,leftSummit;
     public Quest(){super(R,1.4f,.135f,1.27f);newGame();}
     public void newGame(){
-        grip(false);house=new House();jumps=strokes=misses=cleared=0;
+        grip(false);house=new House();strokes=misses=cleared=0;
         free=won=falling=journal=false;r=R;drag=1.27f;clock=remaining=0;
         for(int i=0;i<known.length;i++)known[i]=false;
         load(0);
@@ -40,7 +39,7 @@ public final class Quest extends House.Body {
     }
     void enter(int id){
         room=id;area=house.areas[id];area.visited=true;plate=-1;
-        flash=.22f;since=2;last=-1;spin=bank=gripL=gripR=look=0;
+        flash=.22f;since=2;spin=bank=gripL=gripR=look=0;
         messageTime=0;doorTime=0;infoTime=0;dirty=true;
         brake=false;reindex();danger.enter(this);refresh();
     }
@@ -51,7 +50,7 @@ public final class Quest extends House.Body {
     void spawn(){
         releaseGrip();
         at(backX,0,backZ);yaw=backYaw;look=spin=bank=turns=sideTurns=0;
-        falling=leftSummit=false;since=1;last=-1;plate=-1;doorTime=0;
+        falling=leftSummit=false;since=1;plate=-1;doorTime=0;
         danger.enter(this);flash=.32f;infoTime=0;
     }
     void say(String text,int fx){message=text;messageTime=2.9f;sound=fx;}
@@ -65,14 +64,18 @@ public final class Quest extends House.Body {
         if(!held.placed){held.vx=vx;held.vz=vz;}
         held=null;holding=false;blockedGrip=gripping;infoTime=0;dirty=true;
     }
+    private float reach(Piece p,float sn,float cs){
+        if(p.kind!=PAD)return r+p.r;
+        return min((WEDGE_W*.5f+r)/max(.001f,abs(sn)),(WEDGE_D*.5f+r)/max(.001f,abs(cs)));
+    }
     private void acquire(){
         if(held!=null||!gripping||blockedGrip||free||!ground||danger.inRecoil())return;
         float best=.235f,sn=(float)sin(yaw),cs=(float)cos(yaw);
         for(int i=0;i<count;i++){
             Piece p=active[i];
             if(p.placed||!p.ground||abs((p.y-p.r)-(y-r))>.135f)continue;
-            if(p.kind==PAD&&y-r>=Physics.DECK-.001f)continue;
-            float d=distance(p.x,p.z),gap=d-r-p.r;
+            float d=max(.0001f,distance(p.x,p.z));
+            float gap=d-reach(p,(p.x-x)/d,(z-p.z)/d);
             if(gap>best||(p.x-x)*sn-(p.z-z)*cs<.35f*d)continue;
             best=gap;held=p;
         }
@@ -81,14 +84,14 @@ public final class Quest extends House.Body {
     private void guide(float dt){
         if(held==null)return;
         Piece p=held;
-        if(!ground||p.placed||distance(p.x,p.z)>r+p.r+.34f||abs((p.y-p.r)-(y-r))>.22f){
+        if(!ground||p.placed||distance(p.x,p.z)>r+Physics.extentZ(p)+.34f||abs((p.y-p.r)-(y-r))>.22f){
             releaseGrip();return;
         }
         // Sweep an arc around the ball, even on a snap turn. Normal collision
         // resolution still handles the walls, other cargo and installed locks.
         float angle=(float)atan2(p.x-x,z-p.z),limit=8*dt;
         angle+=max(-limit,min(limit,wrap(yaw-angle)));
-        float reach=r+p.r+.018f;
+        float reach=reach(p,(float)sin(angle),(float)cos(angle))+.018f;
         float dx=x+reach*(float)sin(angle)-p.x,dz=z-reach*(float)cos(angle)-p.z;
         float scale=1/max(dt,(float)sqrt(dx*dx+dz*dz)/3.8f);
         p.vx=dx*scale;p.vz=dz*scale;
@@ -102,28 +105,17 @@ public final class Quest extends House.Body {
     public float radius(){return r;}
     public float distance(float a,float b){return dist(x,z,a,b);}
     static float wrap(float a){return (float)atan2(sin(a),cos(a));}
-    public void paw(int hand){
-        if(won||journal)return;
+    boolean pushing(){return since<.34f;}
+    /** Paw travel only imparts a horizontal impulse on a supporting surface. */
+    void push(int hand,float amount,boolean start){
+        if(won||journal||!ground||!(amount>0))return;
+        if(start){strokes++;sound=TAP;}
         if(hand==0)gripL=1;else gripR=1;
-        if(!ground||since<.075f)return;
-        strokes++;
-        float p=(last!=hand?.76f:.47f)*(free?1.26f:1);
-        if(held!=null)p*=mass/(mass+.55f*held.mass);
-        float grip=abs(vx)+abs(vz)>.08f?.72f:1;
-        vx=grip*vx+p*(float)sin(yaw);vz=grip*vz-p*(float)cos(yaw);
-        since=0;last=hand;sound=TAP;
-    }
-    /** A completed orbit is the only launch command. An unpowered board behaves like plain wood. */
-    public boolean vault(){
-        if(won||journal||!ground||free)return false;
-        releaseGrip();
-        boolean launch=support==Physics.TRAMPOLINE&&area.pad!=null&&area.pad.placed&&distance(area.pad.x,area.pad.z)<=.28f;
-        boolean boost=support>=0&&area.surfaces.get(support).type==BOARD&&area.powered();
-        float speed=launch?1.62f:boost?2.39f:1.92f+.40f*min(1,(float)sqrt(vx*vx+vz*vz));
-        vx=speed*(float)sin(yaw);vz=-speed*(float)cos(yaw);
-        vy=launch?4.06f:boost?5.15f:2.96f;ground=false;support=-1;
-        jumps++;gripL=gripR=1;danger.noise=1.23f;sound=launch||boost?OPEN:THUD;since=0;
-        return true;
+        float impulse=min(amount,1.10f)*(free?1.26f:1);
+        if(held!=null)impulse*=mass/(mass+.55f*held.mass);
+        vx+=impulse*(float)sin(yaw);vz-=impulse*(float)cos(yaw);
+        float scale=max(1,(float)sqrt(vx*vx+vz*vz)/2.55f);
+        vx/=scale;vz/=scale;since=0;
     }
     public void book(){
         if(won){newGame();return;}
@@ -166,9 +158,9 @@ public final class Quest extends House.Body {
         for(int i=count-1;i>=0;i--){
             Piece p=active[i];
             if(p.placed)continue;
-            if(p.dest==room&&p.ground&&p.y<p.r+.06f&&dist(p.x,p.z,p.tx,p.tz)<(p.kind==PAD?.265f:.203f)){
+            if(p.dest==room&&p.ground&&p.y<p.r+.06f&&dist(p.x,p.z,p.tx,p.tz)<(p.kind==PAD?.205f:.203f)){
                 p.seat();if(p==held)releaseGrip();dirty=true;infoTime=0;
-                say(p.kind==PAD?"Трамплин закреплён! Сделай круг лапами на его середине":p.name+(p.door>=0?" открывает дверь · "+ROOMS[p.door]:" на месте"),FOUND);
+                say(p.kind==PAD?"Пандус закреплён! Закатись со стороны низкого края":p.name+(p.door>=0?" открывает дверь · "+ROOMS[p.door]:" на месте"),FOUND);
                 continue;
             }
             int next=Physics.portal(p,room);
@@ -187,7 +179,7 @@ public final class Quest extends House.Body {
     private void separate(Body b){
         for(float[] wall:area.obstacles)
             if(b.y-b.r+.033f<(wall.length>4?wall[4]:2.8f))Physics.solid(b,wall[0],wall[1],wall[2],wall[3]);
-        for(Surface s:area.surfaces)if(s.type!=WAGON&&s.on(b.x,b.z,b.r)&&s.top(b.z)>b.y-b.r+.033f)
+        for(Surface s:area.surfaces)if(s.on(b.x,b.z,Physics.extentZ(b))&&Physics.wall(b,area,s,b.y-b.r))
             Physics.solid(b,s.x,s.z,s.w,s.d);
     }
     private void keypads(){
@@ -231,7 +223,7 @@ public final class Quest extends House.Body {
         float dx=x-oldX,dz=z-oldZ,cs=(float)cos(yaw),sn=(float)sin(yaw);
         float a=(dx*sn-dz*cs)/R,b=(dx*cs+dz*sn)/R;
         if(!free&&ground){turns+=a;sideTurns+=b;}
-        boolean downslope=support>=0&&area.surfaces.get(support).type==INCLINE&&vz>.13f;
+        boolean downslope=support>=0&&area.surfaces.get(support).delta>0&&vz>.13f;
         boolean tumble=rolling&&!free&&!stopping&&since>.30f&&ground&&
                 (downslope||vx*vx+vz*vz>1.37f);
         if(tumble){spin=wrap(spin+a);bank=wrap(bank-b);}
@@ -269,13 +261,13 @@ public final class Quest extends House.Body {
         for(int i=0;i<26;i++)if(house.complete(i))cleared++;
         Journal.update(this);
         if(held!=null)nearby="В захвате · "+held.name+" → "+Journal.destination(held);
-        else if(support==Physics.TRAMPOLINE)nearby=distance(area.pad.x,area.pad.z)<=.28f?
-                "Трамплин · круг лапами по направлению стрелки":"Подкатись к центру трамплина";
+        else if(support>=0&&area.surfaces.get(support).type==WEDGE)
+            nearby="Продолжай отталкиваться лапами до верхнего края";
     }
     String save(){
         // A checkpoint stores physical locations as well as solved latches, so backtracking is meaningful.
-        StringBuilder out=new StringBuilder("H3");
-        out.append(',').append(room).append(',').append(clock).append(',').append(strokes).append(',').append(jumps)
+        StringBuilder out=new StringBuilder("H4");
+        out.append(',').append(room).append(',').append(clock).append(',').append(strokes).append(",0")
             .append(',').append(misses).append(',').append(free?1:0).append(',').append(won?1:0)
             .append(',').append(backX).append(',').append(backZ).append(',').append(backYaw);
         for(Area a:house.areas){
@@ -291,12 +283,13 @@ public final class Quest extends House.Body {
     boolean restore(String encoded){
         if(encoded==null)return false;
         boolean legacy=encoded.startsWith("H2,");
-        if(!legacy&&!encoded.startsWith("H3,"))return false;
+        boolean oldPlan=legacy||encoded.startsWith("H3,");
+        if(!oldPlan&&!encoded.startsWith("H4,"))return false;
         grip(false);
         try{
             String[] t=encoded.split(",");int n=1;
             int id=Integer.parseInt(t[n++]);clock=Float.parseFloat(t[n++]);strokes=Integer.parseInt(t[n++]);
-            jumps=Integer.parseInt(t[n++]);misses=Integer.parseInt(t[n++]);free="1".equals(t[n++]);won="1".equals(t[n++]);
+            n++;misses=Integer.parseInt(t[n++]);free="1".equals(t[n++]);won="1".equals(t[n++]);
             r=free?.045f:R;drag=free?1.56f:1.27f;
             backX=Float.parseFloat(t[n++]);backZ=Float.parseFloat(t[n++]);backYaw=Float.parseFloat(t[n++]);
             for(Area a:house.areas){
@@ -312,7 +305,7 @@ public final class Quest extends House.Body {
                 p.restore();p.room=location;
                 p.x=Float.parseFloat(t[n++]);p.y=Float.parseFloat(t[n++]);p.z=Float.parseFloat(t[n++]);
                 // Raised ledges would otherwise bury a key saved on its old shelf.
-                if(legacy&&location==p.origin&&house.areas[location].pad!=null&&p.startY>0&&p.y>p.r+.1f)p.restore();
+                if(oldPlan&&(p.kind==PAD||location==p.origin&&p.startY>0&&p.y>p.r+.1f))p.restore();
                 if(location>=28||!(abs(p.x)<3.5f&&abs(p.z)<10.1f&&p.y>=0&&p.y<3.5f))throw new IllegalArgumentException();
             }
             if(n!=t.length||!(abs(backX)<3.4f&&abs(backZ)<10.2f))throw new IllegalArgumentException();

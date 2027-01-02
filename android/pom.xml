@@ -3,7 +3,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>io.github.eljah</groupId>
   <artifactId>hamsphere-quest</artifactId>
-  <version>2.3.0</version>
+  <version>2.4.0</version>
   <packaging>pom</packaging>
   <properties>
     <gdx.version>1.13.1</gdx.version>

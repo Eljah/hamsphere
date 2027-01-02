@@ -129,7 +129,7 @@ struct Runtime {
     XrSession session{};
     XrSpace local{}, head{}, hand[2]{};
     XrActionSet actions{};
-    XrAction trigger[2]{}, grip[2]{}, use{}, reset{}, comfort{}, turn{}, squeeze{}, brake{};
+    XrAction grip[2]{}, use{}, reset{}, comfort{}, turn{}, squeeze{}, brake{};
     XrSessionState state = XR_SESSION_STATE_UNKNOWN;
     bool running = false;
     XrTime time = 0, previous = 0;
@@ -181,8 +181,6 @@ struct Runtime {
         };
         grip[0] = bind("left-paw", XR_ACTION_TYPE_POSE_INPUT, "/user/hand/left/input/grip/pose");
         grip[1] = bind("right-paw", XR_ACTION_TYPE_POSE_INPUT, "/user/hand/right/input/grip/pose");
-        trigger[0] = bind("left-step", XR_ACTION_TYPE_FLOAT_INPUT, "/user/hand/left/input/trigger/value");
-        trigger[1] = bind("right-step", XR_ACTION_TYPE_FLOAT_INPUT, "/user/hand/right/input/trigger/value");
         squeeze = bind("squeeze", XR_ACTION_TYPE_FLOAT_INPUT, "/user/hand/left/input/squeeze/value");
         bindings.push_back({squeeze, path("/user/hand/right/input/squeeze/value")});
         brake = bind("brake", XR_ACTION_TYPE_BOOLEAN_INPUT, "/user/hand/left/input/thumbstick/click");
@@ -390,12 +388,12 @@ struct Runtime {
         sync.activeActionSets = &set;
         XrResult result = xrSyncActions(session, &sync);
         check(result, "xrSyncActions");
-        std::array<float, 9> controls{};
+        std::array<float, 7> controls{};
         if (state == XR_SESSION_STATE_FOCUSED && result == XR_SUCCESS) {
             locate(hand[0], left);
             locate(hand[1], right);
             float dt = previous ? std::clamp((time - previous)*1.e-9f, 0.f, .05f) : 0.f;
-            controls = {axis(trigger[0]), axis(trigger[1]), button(use),
+            controls = {button(use),
                 button(reset), button(comfort), axis(turn), dt, axis(squeeze), button(brake)};
             previous = time;
         } else {

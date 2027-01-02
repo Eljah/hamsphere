@@ -20,7 +20,7 @@ const time=seconds=>{
 const held=new Set(), rooms=[], levels=['I','II','III','IV'];
 const arrows=['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'];
 const motion=['KeyA','KeyD','KeyS','KeyG',...arrows];
-const keys={KeyQ:0,KeyE:1,Space:2,KeyW:2,KeyJ:3,Tab:3,KeyC:7,KeyM:8,KeyR:9,Escape:6,KeyP:6};
+const keys={KeyJ:3,Tab:3,KeyC:7,KeyM:8,KeyR:9,Escape:6,KeyP:6};
 const gripTouches=new Set(),brakeTouches=new Set();
 let now,drag,gripping=false,wing=0,selection=0;
 const vrDialog=by('vrDialog'),vrButton=by('vrButton'),vrEnter=by('vrEnter'),vrScreen=by('vrScreen');
@@ -45,7 +45,8 @@ function axes(){
 }
 function cancel(){
  held.clear();gripTouches.clear();brakeTouches.clear();
- drag=null;by('trail').setAttribute('hidden','');
+ drag=null;
+ for(const track of paws.keys())releasePaw(track);
  axes();send(16);
 }
 async function full(){
@@ -130,8 +131,48 @@ by('locate').onclick=()=>showRoom(now.room,true);
 document.querySelectorAll('[data-cmd]').forEach(btn=>btn.onclick=()=>{
  act(+btn.dataset.cmd);btn.blur();
 });
-document.querySelectorAll('[data-paw]').forEach(btn=>btn.onpointerdown=e=>{
- e.preventDefault();send(+btn.dataset.paw);
+// Each paw owns one pointer until release. Match the travel of the on-screen
+// handle to the stroke in the game, in units of the shorter side of the screen.
+const paws=new Map();
+function releasePaw(track){
+ const {id}=paws.get(track);
+ paws.delete(track);
+ track.classList.remove('active');
+ track.style.removeProperty('--offset');
+ if(track.hasPointerCapture(id))track.releasePointerCapture(id);
+ send(14,+track.dataset.paw);
+}
+document.querySelectorAll('[data-paw]').forEach(track=>{
+ const hand=+track.dataset.paw;
+ track.onpointerdown=e=>{
+   if(!playing()||paws.has(track)||e.button!==0)return;
+   e.preventDefault();
+   track.setPointerCapture(e.pointerId);
+   const unit=Math.min(innerWidth,innerHeight);
+   paws.set(track,{id:e.pointerId,y:e.clientY,offset:0,unit});
+   track.classList.add('active');
+   send(12,hand,e.clientY/unit);
+ };
+ function move(p,y){
+   if(y===p.y)return;
+   p.offset=Math.max(0,Math.min(.135*p.unit,p.offset+y-p.y));
+   p.y=y;
+   track.style.setProperty('--offset',p.offset+'px');
+   send(13,hand,y/p.unit);
+ }
+ track.onpointermove=e=>{
+   const p=paws.get(track);
+   if(p?.id!==e.pointerId||!playing())return;
+   const points=e.getCoalescedEvents?.();
+   if(points?.length)for(const point of points)move(p,point.clientY);
+   else move(p,e.clientY);
+ };
+ track.onpointerup=track.onpointercancel=track.onlostpointercapture=e=>{
+   const p=paws.get(track);
+   if(p?.id!==e.pointerId)return;
+   if(e.type==='pointerup'&&playing())move(p,e.clientY);
+   releasePaw(track);
+ };
 });
 // Each contact owns its own hold. Turning, braking and alternating paws
 // remain usable while another finger keeps the object in front of the ball.
@@ -156,7 +197,6 @@ window.addEventListener('keydown',e=>{
  }
  if(!(code in keys)&&!motion.includes(code)&&code!=='KeyF')return;
  if((now.paused||now.won)&&code==='Tab')return;
- if(e.target.closest?.('summary,button,a')&&code==='Space')return;
  e.preventDefault();
  if(e.repeat||held.has(code)||now.won)return;
  if(now.journal){
@@ -166,7 +206,6 @@ window.addEventListener('keydown',e=>{
  }
  if(code==='KeyF'){full();return;}
  if(now.paused&&!['Escape','KeyP','KeyC','KeyM','KeyR'].includes(code))return;
- if(e.shiftKey&&arrows.includes(code)){send(15,arrows.indexOf(code));return;}
  held.add(code);
  if(motion.includes(code))axes();else act(keys[code]);
 },true);
@@ -177,45 +216,23 @@ window.addEventListener('blur',()=>{if(!inVR())cancel()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing())act(6)});
 document.addEventListener('contextmenu',e=>{if(e.target.tagName==='CANVAS')e.preventDefault()});
 
-// Track actual points in units of the shorter viewport side. A loop never turns the view.
-function drawPoint(e,start=false){
- const x=e.clientX,y=e.clientY;
- const d=Math.min(innerWidth,innerHeight);
- send(start?12:13,x/d,(innerHeight-y)/d);
- drag.points.push(Math.round(x)+','+Math.round(y));
- if(drag.points.length>256)drag.points.shift();
- by('trace').setAttribute('points',drag.points.join(' '));
-}
+// The scene only turns the view. Leave the paw pointers independent.
 document.addEventListener('pointerdown',e=>{
- if(!playing()||drag)return;
- const wheel=!!e.target.closest('#wheel');
- if(e.target.tagName!=='CANVAS'&&!wheel)return;
- const circle=wheel||e.button===2||e.shiftKey;
- drag={id:e.pointerId,x:e.clientX,y:e.clientY,dist:0,button:e.button,circle,points:[]};
- (wheel?by('wheel'):e.target).setPointerCapture(e.pointerId);
- if(circle){e.preventDefault();by('trail').removeAttribute('hidden');drawPoint(e,true);}
+ if(!playing()||drag||e.target.tagName!=='CANVAS')return;
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+ e.target.setPointerCapture(e.pointerId);
 },true);
 document.addEventListener('pointermove',e=>{
- if(!drag||drag.id!==e.pointerId)return;
- let dx=e.clientX-drag.x,dy=e.clientY-drag.y;
- drag.x=e.clientX;drag.y=e.clientY;drag.dist+=Math.abs(dx)+Math.abs(dy);
- if(drag.circle){
-   const points=e.getCoalescedEvents?.();
-   if(points?.length)for(const p of points)drawPoint(p);
-   else drawPoint(e);
- }else if(drag.dist>3)send(11,dx*3.2/innerHeight,-dy*2.4/innerHeight);
+ if(drag?.id!==e.pointerId||!playing())return;
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ drag.x=e.clientX;drag.y=e.clientY;
+ send(11,dx*3.2/innerHeight,-dy*2.4/innerHeight);
 },true);
-document.addEventListener('pointerup',e=>{
- if(!drag||drag.id!==e.pointerId)return;
- if(drag.circle){drawPoint(e);send(14);by('trail').setAttribute('hidden','');}
- if(drag.dist<7&&!e.shiftKey&&!e.target.closest('#wheel'))
-   send(e.pointerType==='mouse'?(drag.button===2?1:0):(e.clientX<innerWidth/2?0:1));
- drag=null;
-},true);
-document.addEventListener('pointercancel',e=>{
- if(drag?.id!==e.pointerId)return;
- drag=null;by('trail').setAttribute('hidden','');send(16);
-});
+for(const event of ['pointerup','pointercancel','lostpointercapture']){
+ document.addEventListener(event,e=>{
+   if(drag?.id===e.pointerId)drag=null;
+ },true);
+}
 
 // The notebook is a record of the doors, never a route or a way to teleport.
 window.bookGame=(id,wing,name,status,reason,contents)=>{
@@ -314,7 +331,7 @@ window.paintGame=s=>{
    set('title',s.won?'Свобода!':'Пауза');
    by('manual').hidden=s.won;by('again').hidden=s.won||!by('confirm').hidden;
    by('stats').hidden=!s.won;
-   if(s.won)set('stats','Ты вырвался из шара и ушёл от кота! Время '+time(s.clock)+'. Решено комнат — '+s.cleared+'. Прыжков — '+s.jumps+'. Ударов кота — '+s.misses+'.');
+   if(s.won)set('stats','Ты вырвался из шара и ушёл от кота! Время '+time(s.clock)+'. Решено комнат — '+s.cleared+'. Толчков лапами — '+s.strokes+'. Ударов кота — '+s.misses+'.');
    set('resume',s.won?'Сыграть ещё':'Продолжить');
    set('spin','Вращение мира на спусках  ·  '+(s.rolling?'Вкл':'Выкл'));
    return;
@@ -328,13 +345,5 @@ window.paintGame=s=>{
  by('near').classList.toggle('carrying',!!carrying);
  by('controls').classList.toggle('rest',s.strokes>12&&!gripping);
  if(by('audio').querySelector('use').getAttribute('href')!==(s.sound?'#sound':'#mute'))by('audio').querySelector('use').setAttribute('href',s.sound?'#sound':'#mute');
- by('ql').classList.toggle('down',s.left>.4);by('er').classList.toggle('down',s.right>.4);
- const amount=Math.min(1,Math.max(s.wheelL,s.wheelR));
- by('wind').hidden=!(drag?.circle||amount>.01);
- if(!by('wind').hidden){
-   by('arc').style.strokeDashoffset=100-100*amount;
-   by('wind').classList.toggle('charged',amount>=1);
-   set('rotation',Math.round(amount*360)+'°');
- }
 };
 })();

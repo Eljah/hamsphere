@@ -29,7 +29,7 @@ final class Journal {
         return out.toString();
     }
     static String destination(Piece p){
-        if(p.kind==PAD)return "кольцо со стрелками у подъёма";
+        if(p.kind==PAD)return "мятный контур у подъёма";
         if(p.door>=0)return "замок №"+(1+p.door%7)+" · "+NAMES[p.dest];
         if(p.origin==p.dest)return "гнездо того же цвета";
         if(hallId(p.origin))return "начало следующего коридора";
@@ -46,16 +46,16 @@ final class Journal {
     }
     static String climb(Area a){
         if(a.pad!=null){
-            if(!a.pad.placed)return "Подкати трамплин в кольцо у высокой опоры. Боковой курок удерживает его на повороте.";
-            if(!a.reached)return "С центра трамплина прыгни по стрелке. На каждой опоре делай новый круг лапами.";
+            if(!a.pad.placed)return "Подвинь пандус на мятный контур у выступа. Боковой курок удерживает его на повороте.";
+            if(!a.reached)return "Начни с низкого края пандуса. Поочерёдно отталкивайся лапами, пока не доедешь до звезды.";
         }
         switch(a.kind){
-            case TRAIN:return a.powered()?"Дождись вагона внизу. На верхней станции прыгни с него на полку.":"Запитай поезд грузом. Ищи "+a.drive.name+" и гнездо с шестернёй.";
-            case SPRING:return a.powered()?"С середины доски сделай полный оборот к полке. Противовес усилит прыжок.":"Дотолкай противовес до оранжевой чаши. Он взведёт доску.";
-            case STAIR:return "Встань за один прыжок от ступени. Сделай полный круг обеими лапами и затормози на краю.";
-            case BRIDGE:return "Прыгай с опоры на опору, разворачиваясь на площадках. С разбега прыжок длиннее.";
-            case RAMP:return "Разгони шар на наклонной доске. С плоской верхушки прыгни по диагонали.";
-            case CLOSET:return "По коробкам поднимись на шкаф. Повернись к двери и прыгни с правого края, мимо коробок.";
+            case TRAIN:return a.powered()?"Вкати шар на вагон внизу и затормози. Наверху перекатись на полку.":"Запитай поезд грузом. Ищи "+a.drive.name+" и гнездо с шестернёй.";
+            case SPRING:return a.powered()?"Дождись, пока противовес поднимет конец доски до полки. Закатись по доске.":"Дотолкай противовес до оранжевой чаши. Он поднимет доску.";
+            case STAIR:return "Катись по настилу между ступенями.";
+            case BRIDGE:return "Держись ближе к середине узкого моста.";
+            case RAMP:return "Поднимись по двум наклонным доскам. На площадке между ними можно передохнуть.";
+            case CLOSET:return "Поднимись на шкаф, откатись в сторону от настила и скатись с края к двери.";
             default:return "";
         }
     }
@@ -75,7 +75,7 @@ final class Journal {
         if(q.nearby.isEmpty()&&q.danger.animal==Dangers.DOG&&q.distance(q.petX,q.petZ)<.74f)
             q.nearby="Барни ищет след груза для другой комнаты";
         if(q.nearby.isEmpty()&&q.danger.animal==Dangers.RABBIT&&q.distance(q.petX,q.petZ)<.72f)
-            q.nearby="Кролик показывает, куда прыгать";
+            q.nearby="Кролик показывает, где подъём";
         if(q.won){q.objective="Свобода!";q.clue=q.detail="";return;}
         if(q.free){q.objective="Уйди от кота в норку";q.clue="Смотри вдоль плинтуса у двери.";q.detail="Пустой шар остался у шкафа.";return;}
         if(hallId(id)){
@@ -111,7 +111,7 @@ final class Journal {
                 "Найди груз «"+need.name+"» в локации «"+NAMES[need.room]+"». Протолкни его через двери сюда.";
             if(id==0&&need==a.drive)q.clue="Направь красный мяч к красной чаше. Удерживай его боковым курком или клавишей G, пока поворачиваешь.";
         }else if(!a.reached){
-            q.objective=a.pad!=null&&!a.pad.placed?"Установи трамплин":"Доберись до звезды";
+            q.objective=a.pad!=null&&!a.pad.placed?"Подставь пандус":"Доберись до звезды";
         }else if(!a.tuned()){
             q.objective="Напольный замок · "+a.notes+" / "+a.code.length();
             q.clue=q.known[id]?"Код "+melody(a.code)+". К — красный, С — синий, Ж — жёлтый.":
@@ -122,7 +122,7 @@ final class Journal {
             q.clue="Сдвинь его с полки. Толкай к двери у входа и дальше по коридору.";
             q.detail=NAMES[p.room]+" → "+destination(p);
         }else if(id==26){
-            q.objective="Прыгай со шкафа на пол";
+            q.objective="Скатись с края шкафа на пол";
             q.detail="Упади с высоты двух метров. Зацепишь коробку — придётся подниматься снова.";
         }else{
             q.objective="Механизм собран";

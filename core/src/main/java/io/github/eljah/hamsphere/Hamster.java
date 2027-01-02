@@ -42,7 +42,7 @@ final class Hamster implements Disposable {
     }
     // Mirror the two physical controllers relative to the face, so turning
     // with the stick and turning in the tracking space produce the same pose.
-    private void paw(Vector3 out,int side,float step,float[] h,float[] ctl,Windmill wind){
+    private void paw(Vector3 out,int side,float step,float[] h,float[] ctl,PawDrive wind){
         float lift=sin(PI*step);
         float x=.04f,y=.16f*lift,z=.08f*step;
         if(h!=null&&ctl!=null&&ctl[7]>.5f){
@@ -52,12 +52,13 @@ final class Hamster implements Disposable {
             y=clamp((dy+.20f)*.87f+.115f*lift,-.14f,.33f);
             z=clamp((dx*sin(heading)-dz*cos(heading)-.22f)*.66f,.04f,.32f);
         }else if(h==null&&wind!=null){
-            float w=wind.weight();x+=w*(.07f+.06f*wind.offsetX());
-            y+=w*(.11f+.12f*wind.offsetY());z+=w*.13f;
+            int hand=side>0?0:1;
+            float w=wind.weight(hand),dy=wind.offsetY(hand);
+            y+=w*(.035f+.135f*dy);z+=w*(.08f+.09f*dy);
         }
         out.set(x*side,y,z);
     }
-    void pose(Quest s,float[] h,float[] l,float[] r,Windmill wind){
+    void pose(Quest s,float[] h,float[] l,float[] r,PawDrive wind){
         pitch=s.look;tilt=0;heading=0;
         if(h!=null){
             orientation.set(h[3],h[4],h[5],h[6]);

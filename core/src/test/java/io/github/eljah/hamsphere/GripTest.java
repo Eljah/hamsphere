@@ -51,16 +51,16 @@ public class GripTest {
         q.at(0,0,0);p.at(0,0,-.29f);q.grip(true);ticks(q,8);assertSame(p,q.held);
         q.petX=-.20f;q.petZ=0;q.danger.grace=0;ticks(q,1);
         assertEquals(1,q.misses);assertFalse(q.holding);assertNull(q.held);
-        q.paw(1);ticks(q,130);
+        q.push(1,.76f,true);ticks(q,130);
         p.at(q.x,0,q.z-.29f);q.brake=true;ticks(q,5);assertNull(q.held);
         q.grip(false);q.grip(true);ticks(q,2);assertSame(p,q.held);
     }
-    @Test public void aLooseDeckSupportsWeightButHasNoBoost(){
-        Quest q=new Quest();Piece pad=q.area.pad;
-        q.at(pad.x,.42f,pad.z);q.ground=false;ticks(q,60);
-        assertTrue(q.ground);assertEquals(Physics.DECK,q.y-q.r,.001);
-        q.grip(true);ticks(q,6);assertFalse(q.holding);
-        circle(q);assertEquals(2.96f,q.vy,.001f);assertFalse(pad.placed);
+    @Test public void looseWedgeHasSolidLongSidesAndCanBePushedWithoutGrip(){
+        Quest q=new Quest();Piece p=q.area.pad;
+        q.at(p.x+WEDGE_W*.5f+q.r+.025f,0,p.z+.44f);q.yaw=-(float)PI/2;
+        walk(q,2);assertTrue(p.x<p.startX-.02f);
+        assertTrue(q.x-p.x>=WEDGE_W*.5f+q.r-.001f);
+        assertFalse(p.placed);assertTrue(q.ground);assertEquals(0,q.vy,0);
     }
     @Test public void resetWhileRunningDoesNotPushRestoredCargo(){
         Quest q=new Quest();Piece ball=q.area.drive;
@@ -69,47 +69,66 @@ public class GripTest {
         q.reset();ticks(q,60);
         assertEquals(ball.startZ,ball.z,.001);assertFalse(q.holding);
     }
-    @Test public void allElevenTrampolinesNeedMovingAndAFullTurn(){
+    @Test public void allElevenWedgesCanBeMovedToTheStepAndStayInPlace(){
         int ramps=0;
         for(int id=0;id<28;id++){
             Quest q=new Quest();q.load(id);Area a=q.area;Piece p=a.pad;
             if(p==null)continue;
             ramps++;q.danger.grace=300;
-            q.at(p.tx,0,p.tz);q.brake=true;circle(q);ticks(q,135);
+            q.at(p.tx,0,p.tz);q.brake=true;ticks(q,30);
             assertEquals(NAMES[id],-1,q.support);assertFalse(p.placed);
-            // Get behind the actual loose trampoline. Follow the aisle, then
-            // turn towards the marked ring, using only strokes, grip and brakes.
-            q.at(p.x,0,p.z-.50f);aim(q,p.x,p.z);q.grip(true);ticks(q,20);
-            assertSame(p,q.held);
-            float x=p.startX;
-            for(int step=0;step<76&&!p.placed;step++){
-                assertSame(NAMES[id],p,q.held);
-                if(q.z>p.tz-.04f)x=p.tx;
-                aim(q,x,p.tz);
-                q.brake=false;q.paw(step%2);ticks(q,22);
+            // Move from the actual start along the aisle, then steer towards the outline.
+            q.at(p.x,0,p.z-.78f);aim(q,p.x,p.z);q.grip(true);ticks(q,20);
+            assertSame(NAMES[id],p,q.held);
+            boolean turned=false;
+            for(int step=0;step<80&&!p.placed;step++){
+                assertSame(NAMES[id]+" step "+step,p,q.held);
+                if(q.z>p.tz-.05f)turned=true;
+                aim(q,turned?p.tx:p.startX,p.tz+.07f);
+                q.brake=false;q.push(step%2,.70f,true);ticks(q,22);
                 q.brake=true;ticks(q,35);
             }
-            assertTrue(NAMES[id],p.placed);assertNull(q.held);
-            q.grip(false);q.brake=false;aim(q,p.tx,p.tz);
-            for(int i=0;i<9&&q.distance(p.x,p.z)>.19f;i++){q.paw(i%2);ticks(q,12);}
-            q.brake=true;ticks(q,55);
-            assertEquals(NAMES[id],Physics.TRAMPOLINE,q.support);
-            Surface first=a.surfaces.get(0);aim(q,first.x,first.z);
-            circle(q);ticks(q,140);assertEquals(NAMES[id],0,q.support);
-            q.reset();assertTrue(p.placed);
+            assertTrue(NAMES[id]+" "+p.x+","+p.z+" -> "+p.tx+","+p.tz,p.placed);assertNull(q.held);
+            q.grip(false);q.reset();assertTrue(p.placed);
             Quest restored=new Quest();assertTrue(restored.restore(q.save()));assertTrue(restored.area.pad.placed);
         }
         assertEquals(11,ramps);
     }
+    @Test public void h3RetainsCargoAndDockedRampsAndResetsLooseOnes(){
+        Quest q=new Quest();q.area.pad.seat();q.area.reached=true;q.strokes=19;
+        q.area.drive.at(-.74f,0,1.05f);
+        q.house.areas[4].pad.at(1.50f,0,2.20f);
+        q.area.export.at(.39f,.954f,-1.17f);
+        String old=q.save().replaceFirst("H4","H3").replaceFirst(",19,0,",",19,8,");
+        Quest b=new Quest();assertTrue(b.restore(old));
+        assertEquals(19,b.strokes);assertTrue(b.area.reached);assertTrue(b.area.pad.placed);
+        assertEquals(b.area.pad.tz,b.area.pad.z,.0001);
+        assertEquals(b.area.summit.h,b.area.export.y-b.area.export.r,.0001);
+        assertEquals(-.74f,b.area.drive.x,.0001f);
+        Piece loose=b.house.areas[4].pad;
+        assertFalse(loose.placed);assertEquals(loose.startZ,loose.z,0);
+    }
+    @Test public void theRampCannotLaunchOrAccelerateThePlayerUnderBrake(){
+        Quest q=new Quest();Piece p=q.area.pad;p.seat();
+        q.at(p.tx,WEDGE_H*.5f,p.tz);q.brake=true;ticks(q,240);
+        assertEquals(p.tz,q.z,.0001);assertEquals(WEDGE_H*.5f,q.y-q.r,.0001);
+        assertEquals(0,q.vy,0);assertEquals(0,q.vz,0);
+        q.brake=false;
+        for(int i=0;i<120;i++){
+            float y=q.y;ticks(q,1);
+            assertTrue(q.ground);assertTrue(q.y<=y+.00001f);assertEquals(0,q.vy,0);
+        }
+        assertTrue(q.z>p.tz+.42f);
+    }
     @Test public void h2UpgradeKeepsSolvedClimbsAndRepositionsOldShelfCargo(){
         Quest q=new Quest();q.area.reached=true;q.area.drive.seat();
         q.area.export.at(.39f,.528f,-1.27f);
-        String old=q.save().replaceFirst("H3","H2");
+        String old=q.save().replaceFirst("H4","H2");
         for(int i=0;i<11*4;i++)old=old.substring(0,old.lastIndexOf(','));
         Quest b=new Quest();assertTrue(b.restore(old));
         assertTrue(b.area.pad.placed);assertTrue(b.area.drive.placed);assertTrue(b.area.reached);
         assertFalse(b.house.areas[4].pad.placed);
         assertEquals(b.area.summit.h+b.area.export.r,b.area.export.y,.001f);
-        assertTrue(b.save().startsWith("H3,"));
+        assertTrue(b.save().startsWith("H4,"));
     }
 }

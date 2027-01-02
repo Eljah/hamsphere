@@ -164,7 +164,7 @@ function installXR(){
         })
       }
     }
-    tick({angle=Math.PI/2,yaw=0,shot=false,noHead=false,lost=null,handY=null,elapsed=40}={}){
+    tick({left=0,right=0,yaw=0,shot=false,noHead=false,lost=null,handY=null,elapsed=40}={}){
       if(this.ended||this.queue.size!==1)throw Error('Expected one live RAF. Got '+this.queue.size+' ended='+this.ended);
       let [idx,raf]=this.queue.entries().next().value;this.queue.delete(idx);this.time+=elapsed;
       const frame={session:this,predictedDisplayTime:this.time,
@@ -173,7 +173,8 @@ function installXR(){
           const s=space.name==='left'?-1:1;probe.poses.push(space.name);
           if(space.name===lost)return null;
           if(s<0&&handY!==null)return {transform:pose(-.38,handY,-.42),emulatedPosition:false};
-          return {transform:pose(s*(.22-.145*Math.cos(angle)),1.24+.145*Math.sin(angle),-.47),emulatedPosition:false}
+          const t=s<0?left:right;
+          return {transform:pose(s*.20,1.42-.25-.19*t,-.49+.34*t),emulatedPosition:false};
         }};
       probe.drawing={};probe.last={};probe.otherTargets=0;probe.capture=shot;probe.coat={};probe.lastClip={};
       raf(this.time,frame);
@@ -273,7 +274,7 @@ async function main(){
     assert.notEqual(journal.shot.image,close.shot.image);
     const {turn,elapsed}=await page.evaluate(()=>{
       const s=probe.session;
-      // Losing one grip pose must not retrigger a button held upon reacquisition.
+      // A trigger, a lost hand and a head turn must all leave stationary paws idle.
       s.tick({lost:'left'});s.pressed('left',0,true);s.tick({lost:'left'});
       s.tick();s.tick();s.pressed('left',0,false);s.tick();s.tick();
       s.pressed('left',0,true);s.pressed('left',1,true);
@@ -287,20 +288,12 @@ async function main(){
       return {turn,elapsed};
     });
     console.log('Frames',elapsed);validate(turn,'turned');
-    const jump=await page.evaluate(()=>{
-      const s=probe.session;
-      let end;
-      for(let i=0;i<=20;i++)end=s.tick({angle:Math.PI/2+Math.PI*i/10,shot:i===20});
-      return end;
-    });
-    validate(jump,'jump');
     await page.evaluate(async()=>{probe.previous=probe.reads;await probe.session.end()});
     await page.waitForFunction(()=>probe.reads>probe.previous&&!lastScreen.journal&&!lastScreen.paused);
-    const result=await page.evaluate(()=>({strokes:lastScreen.strokes,jumps:lastScreen.jumps,paused:lastScreen.paused,
+    const result=await page.evaluate(()=>({strokes:lastScreen.strokes,paused:lastScreen.paused,
       frames:probe.frames,clock:lastScreen.clock,poses:probe.poses.length,states:probe.states,reads:probe.reads}));
     console.log('After exit',result);
-    assert.equal(result.strokes,2,'Only two intentional triggers (no initial select or held repeats)');
-    assert.equal(result.jumps,1,'One simultaneous full orbit with both tracked hands');
+    assert.equal(result.strokes,0,'No strokes from triggers, reacquisition or head turns');
     assert.ok(result.poses>=result.frames*2,'One pose each hand for every active frame');
     await page.locator('#vrButton').click();await running(2);
     const again=await page.evaluate(()=>{
@@ -308,14 +301,29 @@ async function main(){
       return s.tick({shot:true});
     });
     validate(again,'reentry');
+    const strokes=await page.evaluate(()=>{
+      const s=probe.session;
+      // Two deliberate sweeps without button input. Trace the same path back
+      // after each push, with the other hand staying completely still.
+      const shots=[];
+      for(const hand of ['left','right']){
+        for(let i=1;i<=10;i++){
+          const frame=s.tick({[hand]:i/10,elapsed:30,shot:i===10});
+          if(i===10)shots.push(frame);
+        }
+        for(let i=1;i<=6;i++)s.tick({[hand]:1-i/6,elapsed:30});
+      }
+      return shots;
+    });
+    validate(strokes[0],'left-push');validate(strokes[1],'right-push');
     // Y on the left Touch controller should end a re-entered session.
     await page.evaluate(()=>{
       probe.previous=probe.reads;
       probe.session.pressed('left',5,true);probe.session.tick();
     });
     await page.waitForFunction(()=>probe.session.ended&&probe.reads>probe.previous&&!lastScreen.paused);
-    const final=await page.evaluate(()=>[lastScreen.strokes,lastScreen.jumps,probe.states.at(-1)?.[0]]);
-    assert.deepEqual(final,[2,1,'ended']);
+    const final=await page.evaluate(()=>[lastScreen.strokes,probe.states.at(-1)?.[0]]);
+    assert.deepEqual(final,[2,'ended'],'Only the two downward strokes count, never their returns');
     console.log('Re-entry and clean Y exit',final);
     assert.deepEqual(await page.evaluate(()=>probe.errors),[]);
 
@@ -323,7 +331,7 @@ async function main(){
     // Barney's ball. No paw strokes, so only grip can move the ball sideways.
     const slot='HamSphere-House:campaigns';
     const saved=await page.evaluate(key=>localStorage.getItem(key),slot);
-    assert.match(saved,/^H[23],0,/);
+    assert.match(saved,/^H[234],0,/);
     const fields=saved.split(','),first=11+28; // header, then one flag per area
     assert.equal(fields[first],'0');
     const x=+fields[first+1],z=+fields[first+3];
@@ -381,6 +389,25 @@ async function main(){
     assert.ok(views.raised.shot.motion.every(n=>n>12),'The reflected paw must move in both eyes');
     await until('ended');
     assert.equal(await page.evaluate(()=>lastScreen.room),6);
+
+    // Exercise ordinary screen controls after leaving VR, via real pointer events.
+    const paw=page.locator('[data-paw="0"] span');
+    await paw.waitFor({state:'visible'});
+    const before=await page.evaluate(()=>lastScreen.strokes);
+    const box=await paw.boundingBox(),x0=box.x+box.width/2,y0=box.y+box.height/2;
+    await page.mouse.click(360,220);
+    await page.mouse.click(x0,y0);
+    for(const key of ['q','e','w','Space'])await page.keyboard.press(key);
+    await page.waitForFunction(n=>probe.reads>n,await page.evaluate(()=>probe.reads));
+    assert.equal(await page.evaluate(()=>lastScreen.strokes),before,'No strokes from taps or keys');
+    const size=page.viewportSize(),travel=.135*Math.min(size.width,size.height);
+    await page.mouse.down();
+    await page.mouse.move(x0,y0+travel,{steps:4});
+    await page.mouse.move(x0,y0,{steps:4});
+    await page.mouse.up();
+    await page.waitForFunction(n=>probe.reads>n,await page.evaluate(()=>probe.reads));
+    assert.equal(await page.evaluate(()=>lastScreen.strokes),before+1,'One stroke from a paw drag and recovery');
+
     assert.deepEqual(await page.evaluate(()=>probe.errors),[]);
     assert.deepEqual(issues,[]);
     console.log('XR smoke test PASSED');

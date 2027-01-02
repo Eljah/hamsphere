@@ -13,7 +13,7 @@ final class Renderer implements Disposable {
     private final ShaderProgram scene=program("scene.vert","scene.frag"), depth=program("scene.vert","depth.frag"),glass=program("shell.vert","shell.frag");
     private final Matrix4 sun=new Matrix4(), vp=new Matrix4(), ray=new Matrix4(), ball=new Matrix4();
     private final Vector3 pet=new Vector3(),delta=new Vector3();
-    Windmill wind;
+    PawDrive wind;
     private final Mesh quad=new Mesh(true,4,0,new VertexAttribute(VertexAttributes.Usage.Position,2,"a_position"));
     private final FrameBuffer shadow;
     private Texture noise;
@@ -85,17 +85,16 @@ final class Renderer implements Disposable {
                 hands.rx(atan2(py,(float)Math.sqrt(px*px+pz*pz))*radiansToDegrees);
                 hands.rz(2*atan2(ctl[5],ctl[6])*radiansToDegrees);
             }else{
-                // One planar pointer stroke drives mirrored wrists on the inner
-                // sphere. A tracked pose above always takes priority over it.
-                float mix=head==null && wind!=null?wind.weight():0;
-                float dx=mix>0?wind.offsetX():0,dy=mix>0?wind.offsetY():0;
+                int hand=side<0?0:1;
+                float mix=head==null && wind!=null?wind.weight(hand):0;
+                float dy=mix>0?wind.offsetY(hand):0;
                 float reach=Math.min(1,aspect);
-                float tx=side*(.049f+.029f*dx)*reach,ty=(-.013f+.038f*dy)*reach;
+                float tx=side*.046f*reach,ty=(-.048f+.038f*dy)*reach;
                 float tz=-(float)Math.sqrt(.115f*.115f-tx*tx-ty*ty);
                 px+=(tx-px)*mix;py+=(ty-py)*mix;pz+=(tz-pz)*mix;
                 hands.move(px,py+.0014f*sin(s.clock*2.8f+side),pz);
                 hands.ry(-side*22*(1-mix)-mix*atan2(px,-pz)*radiansToDegrees);
-                hands.rz(side*(21+9*f+mix*(18*dx-14*dy)));
+                hands.rz(side*(21+9*f+mix*(-14*dy)));
                 hands.rx((-12+26*f)*(1-mix)+mix*atan2(py,-pz)*radiansToDegrees);
                 f=Math.min(1,f+mix*(.15f-.13f*dy));
             }

@@ -9,7 +9,7 @@ final class Dangers {
     private static final float REST=3.5f,SLIDE=.36f,RETREAT=.28f;
     private float slideLeft,awayX,awayZ;
     private boolean recovering,pushed;
-    private int strokesAtHit,jumpsAtHit;
+    private int strokesAtHit;
     int animal;
     float grace,targetX,targetZ,noise,search,swipe;
     int waypoint;
@@ -40,7 +40,7 @@ final class Dangers {
         s.petYaw=(float)atan2(nx,nz);
         s.petSpeed=s.alert=search=noise=0;swipe=1;
         grace=REST;recovering=pushed=true;
-        strokesAtHit=s.strokes;jumpsAtHit=s.jumps;
+        strokesAtHit=s.strokes;
         s.misses++;s.dirty=true;
         s.say(s.free?"Кот отскочил! Беги к норке":"Кот отскочил! Уходи, пока он отдыхает",Quest.FAIL);
     }
@@ -69,14 +69,14 @@ final class Dangers {
         for(int i=1;i<=9;i++){
             float u=i*.1f,x=ax+(bx-ax)*u,z=az+(bz-az)*u;
             if(furniture(a,x,z,0,.27f))return false;
-            for(Surface surface:a.surfaces)if(surface.on(x,z,.00f)&&surface.top(z)>.27f)return false;
+            for(Surface surface:a.surfaces)if(a.active(surface)&&surface.on(x,z,.00f)&&surface.top(z)>.27f)return false;
         }
         return true;
     }
     private boolean space(Area a,float x,float z){
         if(abs(x)>(a.kind==0?2.12f:1.84f)||abs(z)>(a.kind==0?9.53f:3.32f))return false;
         if(furniture(a,x,z,.085f,.16f))return false;
-        for(Surface s:a.surfaces)if(s.on(x,z,.085f)&&s.top(z)>.16f)return false;
+        for(Surface s:a.surfaces)if(a.active(s)&&s.on(x,z,.085f)&&s.top(z)>.16f)return false;
         return true;
     }
     private void walk(Quest s,Area a,float tx,float tz,float velocity,float dt){
@@ -104,12 +104,17 @@ final class Dangers {
                 s.petX=cx+(float)cos(u)*r;s.petZ=cz+(float)sin(u)*r;
                 s.petY=(r<1?.95f:1.44f)+.22f*(float)sin(1.9f*u);s.petYaw=-u;
             }else if(animal==RABBIT){
-                // A second, smaller jumper demonstrates the take-off line without moving a piece.
-                Surface first=a.surfaces.get(0);
+                // Trace the low end of the ramp, or follow the wagon.
                 float progress=(1-(float)cos(u*1.38f))*.5f;
-                s.petX=first.x+.25f*a.flip;
-                s.petZ=first.z+1.06f*(1-progress);
-                s.petY=progress*first.h+1.92f*progress*(1-progress);
+                if(a.wagon!=null){
+                    s.petX=a.wagon.x+.30f;s.petZ=a.wagon.z+.12f;s.petY=a.wagon.h;
+                }else if(a.pad!=null){
+                    s.petX=a.pad.tx+.23f;
+                    s.petZ=a.pad.tz+WEDGE_D*(.5f-progress*(a.pad.placed?1:.12f));
+                    s.petY=a.pad.placed?progress*WEDGE_H:0;
+                }else{
+                    s.petX=1.14f;s.petZ=2.33f-progress;s.petY=0;
+                }
                 s.petSpeed=1;s.petYaw=sin(u*1.38f)>0?(float)PI:0;
             }else{
                 float tx=(float)cos(u)*1.45f,tz=2.17f+.45f*(float)sin(u);
@@ -127,7 +132,7 @@ final class Dangers {
         grace=max(0,grace-dt);noise=max(0,noise-dt);search=max(0,search-dt);swipe=max(0,swipe-3*dt);
         if(recovering){
             if(slideLeft>0){slideBack(s,a,dt);return;}
-            if(grace<=REST-1&&(s.strokes!=strokesAtHit||s.jumps!=jumpsAtHit))pushed=false;
+            if(grace<=REST-1&&s.strokes!=strokesAtHit)pushed=false;
             // A new chase requires the player to move away. A stationary or
             // cornered hamster cannot be battered repeatedly as the timer expires.
             if(grace>0||pushed||d<.75f)return;

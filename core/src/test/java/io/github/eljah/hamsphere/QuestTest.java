@@ -12,20 +12,14 @@ public class QuestTest {
     }
     static void aim(Quest q,float x,float z){q.yaw=(float)atan2(x-q.x,q.z-z);}
     static void walk(Quest q,int steps){
-        for(int i=0;i<steps;i++){q.paw(i%2);ticks(q,20);}
-    }
-    static void circle(Quest q){
-        Windmill w=new Windmill();
-        for(int i=0;i<4;i++){w.tick(.16f);assertFalse(w.key(i));}
-        w.tick(.16f);
-        assertTrue(w.key(0));assertTrue(q.vault());assertFalse(q.vault());
+        for(int i=0;i<steps;i++){q.push(i%2,.51f,true);ticks(q,20);}
     }
     @Test public void proximityAndJournalNeverCollectCargo(){
         Quest q=new Quest();
         Piece p=q.area.drive;
         q.at(0,0,p.z+.268f);ticks(q,200);
         q.book();float t=q.clock;walk(q,5);
-        assertEquals(t,q.clock,0);assertFalse(q.vault());q.book();
+        assertEquals(t,q.clock,0);q.book();
         assertEquals(0,p.x,0);assertEquals(p.startZ,p.z,0);assertFalse(p.placed);
         assertEquals(0,q.strokes);assertEquals(0,q.cleared);
     }
@@ -33,7 +27,7 @@ public class QuestTest {
         Quest q=new Quest();Piece p=q.area.drive;
         q.at(.29f,0,2.34f);aim(q,p.tx,p.tz);
         for(int i=0;i<18;i++){
-            q.paw(i%2); ticks(q,20);
+            q.push(i%2,.51f,true); ticks(q,20);
             assertTrue(q.distance(p.x,p.z)>=.253f);
         }
         assertTrue(p.placed);assertEquals(1,q.area.done());
@@ -55,36 +49,47 @@ public class QuestTest {
             if(light==0)light=p.vx;else assertTrue(light>p.vx);
         }
     }
-    @Test public void allClimbsReachTheirRealSummitsUsingFullTurns(){
-        Quest q=new Quest();int rooms=0;
-        for(Area a:q.house.areas){
+    @Test public void rollToEverySummitUsingTrackedStrokesWithoutLosingContact(){
+        int rooms=0;
+        for(Area a:new House().areas){
             if(a.kind==0)continue;
-            rooms++;q.load(a.id);q.danger.grace=600;q.brake=true;
-            for(Piece p:a.sockets)p.seat();
-            q.reindex();
-            for(int i=0;i<a.surfaces.size();i++){
-                Surface s=a.surfaces.get(i);
-                if(i==0){
-                    if(a.pad!=null){a.pad.seat();q.at(a.pad.x,0,a.pad.z);}
-                    else q.at(s.x,0,s.z+(s.type==BOARD||s.type==WAGON?0:s.type==INCLINE?1.29f:.94f));
-                    ticks(q,5);
+            rooms++;
+            Quest q=new Quest();q.load(a.id);a=q.area;q.danger.grace=600;
+            if(a.pad!=null)a.pad.seat();
+            a.drive.seat();
+            Surface first=a.surfaces.get(0);
+            q.at(first.x,0,a.pad!=null?a.pad.tz+WEDGE_D*.5f+.21f:first.z+first.d*.5f+.21f);
+            if(a.board!=null)ticks(q,360);
+            PawDrive drive=new PawDrive();
+            float[] head={0,1.5f,0,0,0,0,1,1};
+            float[] hand={.20f,0,0,0,0,0,1,1};
+            for(int i=0;i<900&&!a.reached;i++){
+                if(a.wagon!=null&&q.z<1.19f&&a.travel<5.1f){
+                    q.brake=true;drive.reset();
+                }else{
+                    q.brake=false;
+                    int k=i%58;
+                    float t=k<=36?k/36f:(58-k)/22f;
+                    hand[1]=head[1]-.25f-.19f*t;hand[2]=-.49f+.34f*t;
+                    drive.tick(Quest.STEP);drive.tracked(head,null,hand);
+                    float power=drive.take(1);
+                    if(power>0)q.push(1,power,drive.began(1));
                 }
-                if(s.type==WAGON)ticks(q,650);
-                else if(s.type==INCLINE){
-                    q.brake=false;aim(q,s.x,-1.16f);walk(q,14);q.brake=true;ticks(q,80);i++;
-                }else if(s.type!=BOARD){aim(q,s.x,s.z);circle(q);ticks(q,130);}
-                assertEquals(NAMES[a.id]+" step "+i,i,q.support);
+                ticks(q,1);
+                assertTrue(NAMES[a.id]+" lost contact at "+q.z,q.ground&&q.vy==0);
             }
-            assertTrue(NAMES[a.id],a.reached);assertTrue(q.ground);
+            assertTrue(NAMES[a.id]+" stopped at "+q.x+" "+q.y+" "+q.z,a.reached);
+            assertEquals(a.summit.h,q.y-q.r,.001);
         }
         assertEquals(24,rooms);
     }
-    @Test public void springAndRailwayActuallyRequireTheirWeights(){
+    @Test public void boardAndRailwayActuallyRequireTheirWeights(){
         Quest q=new Quest();q.load(1);ticks(q,650);assertEquals(.024f,q.area.wagon.h,.001f);
         q.load(2);q.at(0,0,.39f);ticks(q,5);assertEquals(0,q.support);
-        circle(q);ticks(q,120);assertFalse(q.area.reached);
-        q.area.drive.seat();q.at(0,0,.39f);ticks(q,5);circle(q);ticks(q,120);
-        assertTrue(q.area.reached);
+        walk(q,16);assertFalse(q.area.reached);assertEquals(0,q.area.board.delta,0);
+        q.area.drive.seat();q.at(0,0,.39f);q.brake=true;ticks(q,180);
+        assertTrue(q.y>.1f&&q.y<q.area.summit.h);assertEquals(0,q.vy,0);
+        ticks(q,180);assertEquals(q.area.summit.h,q.area.board.h+q.area.board.delta,.001);
     }
     @Test public void rampRollsUnderGravityAndComfortOptionLeavesTrajectoryIntact(){
         Quest q=new Quest(),b=new Quest();
@@ -173,10 +178,10 @@ public class QuestTest {
         Area a=q.area;a.reached=true;a.notes=a.code.length();
         for(Piece p:a.sockets)p.seat();
         a.pad.seat();q.at(.60f,a.summit.h,-2.69f);q.yaw=(float)PI;
-        ticks(q,3);assertFalse(q.free);circle(q);ticks(q,145);
-        assertFalse("The stack catches a fall on the wrong side",q.free);
+        ticks(q,3);assertFalse(q.free);walk(q,2);ticks(q,145);
+        assertFalse("Rolling down the ramp keeps the ball intact",q.free);
         q.at(-1.14f,a.summit.h,-2.69f);q.yaw=(float)PI;
-        ticks(q,3);circle(q);ticks(q,145);
+        ticks(q,3);walk(q,2);ticks(q,145);
         assertTrue(q.free);assertFalse(q.won);assertTrue(q.r<Quest.R);
         q.at(-1.25f,0,3.08f);q.yaw=(float)PI;walk(q,4);assertTrue(q.won);
     }

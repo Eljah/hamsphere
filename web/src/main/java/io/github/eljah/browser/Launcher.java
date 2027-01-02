@@ -60,7 +60,7 @@ public class Launcher extends GwtApplication {
             setGrip((buttons&4)!=0);
             setBrake((buttons&128)!=0);
             if((buttons&32)!=0)toggleRoll();
-            vrFrame((float)dt,head,left,right,(buttons&1)!=0,(buttons&2)!=0,
+            vrFrame((float)dt,head,left,right,
                     (float)stick,(buttons&8)!=0,(buttons&16)!=0);
         }
         private void draw(int x,int y,int w,int h,boolean leftEye){
@@ -76,18 +76,18 @@ public class Launcher extends GwtApplication {
             }
             bookOpen=q.journal;
             present(q.room,Quest.WINGS[q.room/7],Quest.ROOMS[q.room],q.status(q.room),q.objective,q.clue,
-                q.detail,q.nearby,q.messageTime>0?q.message:"",q.cleared,q.clock,q.misses,q.strokes,q.jumps,
+                q.detail,q.nearby,q.messageTime>0?q.message:"",q.cleared,q.clock,q.misses,q.strokes,
                 q.rolling,q.won,paused,q.journal,soundOn,q.holding,q.gripL,q.gripR,q.wheelL,q.wheelR,q.alert);
         }
         private native void entry(int id,String wing,String name,int status,String reason,String contents) /*-{
             $wnd.bookGame(id,wing,name,status,reason,contents);
         }-*/;
         private native void present(int room,String wing,String name,int status,String objective,String clue,String detail,
-            String nearby,String message,int cleared,float clock,int misses,int strokes,int jumps,
+            String nearby,String message,int cleared,float clock,int misses,int strokes,
             boolean rolling,boolean won,boolean paused,boolean journal,boolean sound,boolean holding,
             float left,float right,float wheelL,float wheelR,float alert) /*-{
             $wnd.paintGame({room:room,wing:wing,name:name,status:status,objective:objective,clue:clue,detail:detail,
-                nearby:nearby,message:message,cleared:cleared,clock:clock,misses:misses,strokes:strokes,jumps:jumps,
+                nearby:nearby,message:message,cleared:cleared,clock:clock,misses:misses,strokes:strokes,
                 rolling:rolling,won:won,paused:paused,journal:journal,sound:sound,holding:holding,
                 left:left,right:right,wheelL:wheelL,wheelR:wheelR,alert:alert});
         }-*/;

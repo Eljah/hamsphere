@@ -18,8 +18,8 @@ public class HamGame extends ApplicationAdapter {
     private Preferences prefs;
     private boolean vr,screenRoll,centreOnFrame;
     private final Vector3 origin=new Vector3(),lean=new Vector3();
-    private final Windmill wind=new Windmill();
-    private int hand,eyeId;
+    private final PawDrive wind=new PawDrive();
+    private int eyeId;
     private float saveDue;
     private float heading,turn,tilt;
 
@@ -80,17 +80,20 @@ public class HamGame extends ApplicationAdapter {
         if(cmd==3){q.book();wind.reset();turn=tilt=0;save();return;}
         if(q.journal||q.won)return;
         switch(cmd){
-            case 0:case 1:q.paw(cmd);break;
-            case 2:q.paw(hand=1-hand);break;
-            case 12:wind.start();wind.draw(a,b);break;
-            case 13:if(wind.draw(a,b))q.vault();break;
-            case 14:wind.finish();break;
-            case 15:if(wind.key((int)a))q.vault();break;
+            case 12:wind.start((int)a,b);break;
+            case 13:wind.draw((int)a,b);break;
+            case 14:wind.finish((int)a);break;
             case 16:wind.reset();break;
             case 4:turn=a;tilt=b;break;
             case 17:setGrip(a>0);break;
             case 5:q.brake=a>0;break;
             case 11:q.yaw+=a;q.look=clamp(q.look+b,-1.4f,1.4f);break;
+        }
+    }
+    private void drive(){
+        for(int i=0;i<2;i++){
+            float amount=wind.take(i);
+            if(amount>0)q.push(i,amount,wind.began(i));
         }
     }
     @Override public void render(){
@@ -99,7 +102,7 @@ public class HamGame extends ApplicationAdapter {
         if(w<1||h<1)return;
         float aspect=w/(float)h,dt=Math.min(.12f,Gdx.graphics.getDeltaTime());
         if(!paused&&!q.won&&!q.journal&&!screenCovered()){
-            wind.tick(dt);
+            wind.tick(dt);drive();
             q.yaw+=turn*dt*2.11f;q.look=clamp(q.look+tilt*dt*1.58f,-1.4f,1.4f);
             step(dt);
         }
@@ -112,7 +115,7 @@ public class HamGame extends ApplicationAdapter {
         updateHud(q,render.targetX,render.targetY,render.visible);
     }
     protected void updateHud(Quest state,float x,float y,boolean visible){}
-    public void vrFrame(float dt,float[] head,float[] left,float[] right,boolean l,boolean r,float stick,boolean action,boolean reset){
+    public void vrFrame(float dt,float[] head,float[] left,float[] right,float stick,boolean action,boolean reset){
         centre.set(head[0],head[1],head[2]);
         rot.set(head[3],head[4],head[5],head[6]).transform(forward.set(0,0,-1));
         heading=atan2(forward.x,-forward.z);
@@ -129,9 +132,7 @@ public class HamGame extends ApplicationAdapter {
         if(action){q.book();wind.reset();save();}
         if(dt>0&&!q.journal&&!q.won){
             wind.tick(dt);
-            if(l)q.paw(0);
-            if(r)q.paw(1);
-            if(wind.tracked(head,left,right))q.vault();
+            wind.tracked(head,left,right);drive();
             q.yaw+=stick*dt*1.74f;
             step(dt);turn=q.yaw-heading;
         }

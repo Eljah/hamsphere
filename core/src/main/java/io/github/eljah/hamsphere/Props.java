@@ -42,18 +42,17 @@ final class Props {
         g.detail(12);
         for(int i=0;i<a.surfaces.size();i++){
             Surface floor=a.surfaces.get(i);
+            if(floor.type==BOARD||floor.type==WEDGE)continue; // Both follow dynamic bodies.
             if(floor.type==WAGON)at(g,0,0,0,0);
             else at(g,floor.x,floor.h,floor.z,0);
             switch(floor.type){
                 case INCLINE: incline(g,floor);break;
-                case BOARD: seesaw(g,floor);break;
                 case WAGON: track(g);break;
                 case CABINET: wardrobe(g,floor);break;
                 default: pedestal(g,a,floor,i);
             }
             g.pop();
         }
-        if(a.pad!=null)launchSite(g,a.pad);
         for(Piece socket:a.sockets)socket(g,socket);
         if(a.code.length()>0)for(int i=0;i<3;i++){
             at(g,a.keyX[i],0,a.keyZ[i],0);
@@ -90,10 +89,8 @@ final class Props {
             doorway(g,!s.free,0,null);
             g.pop();
             if(a.wagon!=null)train(g,a);
-            if(a.kind==SPRING){
-                Surface board=a.surfaces.get(0);
-                g.box(board.x,board.h+.002f,board.z+.347f,.46f,.003f,.022f,a.powered()?LIT:LOCKED);
-            }
+            if(a.pad!=null&&!a.pad.placed)wedgeDock(g,a.pad);
+            if(a.board!=null)balanceBoard(g,a.board,a.powered());
             if(a.code.length()>0)for(int i=0;i<3;i++)pad(g,a,i,s.plate==i);
             summit(g,a);
         }
@@ -104,7 +101,7 @@ final class Props {
         }
         for(int i=0;i<s.count;i++){
             Piece p=s.active[i];
-            if(p.kind==PAD)trampoline(g,p);
+            if(p.kind==PAD)wedge(g,p,s.held==p);
             else piece(g,p,s.house.areas[p.origin]);
         }
         if(s.held!=null)harness(g,s,s.held);
@@ -179,21 +176,32 @@ final class Props {
         g.pop();
     }
 
-    private static void incline(Geo g,Surface p){
-        float w=p.w,d=p.d,h=p.h,rise=p.delta;
-        // Triangular sides and a separate thin tread. Its centre line evaluates
-        // to Surface.top(z) along the full length, including the leading lip.
+    // Start at the height of the +Z edge. In deck coordinates y=0 is the
+    // rolling surface; its -Z edge is exactly one rise above the +Z edge.
+    private static float tilt(Geo g,float depth,float rise){
+        g.move(0,rise*.5f,0);
+        g.rx((float)Math.atan2(rise,depth)*radiansToDegrees);
+        return (float)Math.sqrt(depth*depth+rise*rise);
+    }
+
+    private static void wedgeSides(Geo g,float w,float d,float rise,int color){
         for(int side=-1;side<=1;side+=2){
-            float x=side*(w*.5f-.004f);
-            g.tri(x,-h,d*.5f,x,rise-h,-d*.5f,x,-h,-d*.5f,WALNUT);
+            float x=side*w*.5f,z=side*d*.5f;
+            g.tri(x,0,z,x,0,-z,x,rise,-d*.5f,color);
         }
-        g.box(0,rise*.5f-h,-d*.5f+.004f,w,rise,.008f,WALNUT);
-        g.move(0,rise*.5f,0);g.rx(atan2(rise,d)*radiansToDegrees);
-        float len=(float)Math.sqrt(d*d+rise*rise);
+        g.box(0,rise*.5f,-d*.5f+.004f,w,rise,.008f,color);
+    }
+
+    private static void incline(Geo g,Surface p){
+        float w=p.w,d=p.d;
+        wedgeSides(g,w-.008f,d,p.delta,WALNUT);
+        if(p.h>0)g.box(0,-p.h*.5f,0,w-.008f,p.h,d,WALNUT);
+        float len=tilt(g,d,p.delta);
         g.box(0,-.005f,0,w,.01f,len,BIRCH);
-        for(int i=0;i<22;i++){
-            float z=(i-10.5f)*len/22;
-            g.box(0,.0005f,z,w-.045f,.001f,len/22-.006f,(i%2==0)?OAK:WOOD|0xc88753);
+        int n=Math.max(3,Math.round(len/.11f));
+        for(int i=0;i<n;i++){
+            float z=((i+.5f)/n-.5f)*len;
+            g.box(0,.0005f,z,w-.045f,.001f,len/n-.005f,(i%2==0)?OAK:WOOD|0xc88753);
         }
         for(int side=-1;side<=1;side+=2)g.box(side*(w*.5f-.021f),.001f,0,.026f,.002f,len,BRASS);
     }
@@ -343,33 +351,33 @@ final class Props {
         g.pop();
     }
 
-    private static void seesaw(Geo g,Surface p){
-        float w=p.w,d=p.d;
-        g.box(0,-.016f,0,w,.016f,d,WOOD|0x9e562d);
-        for(int i=-2;i<=2;i++)g.box(i*w/5,-.004f,0,w/5-.006f,.008f,d-.01f,i%2==0?OAK:BIRCH);
-        // Exposed end grain of the fulcrum and coiled launch springs.
+    private static void balanceBoard(Geo g,Surface p,boolean powered){
+        float w=p.w,axle=p.h+p.delta*.5f-.078f;
+        at(g,p.x,0,p.z,0);
         g.detail(10);
-        for(int i=-1;i<=1;i+=2){
-            float x=i*w*.5f;
-            g.rod(x,0,0,x+.078f*i,0,0,.056f,WALNUT);
-            g.rod(x+.079f*i,0,0,x+.084f*i,0,0,.046f,BIRCH);
-            g.rod(x+.085f*i,0,0,x+.09f*i,0,0,.021f,OAK);
-            g.detail(6);
-            for(int j=0;j<40;j++){
-                float a=j*PI2/8,b=(j+1)*PI2/8;
-                g.rod(x+.029f*i+.024f*cos(a),.012f+.024f*sin(a),.068f+j*.007f,
-                      x+.029f*i+.024f*cos(b),.012f+.024f*sin(b),.075f+j*.007f,.005f,BRASS);
+        if(axle>0){
+            g.rod(-w*.5f,axle,0,w*.5f,axle,0,.056f,WALNUT);
+            for(int side=-1;side<=1;side+=2){
+                float x=side*w*.5f;
+                g.box(x*.84f,axle*.5f,0,.075f,axle,.103f,IRON);
+                g.rod(x,axle,0,x+.054f*side,axle,0,.056f,BRASS);
+                g.rod(x+.054f*side,axle,0,x+.059f*side,axle,0,.038f,IRON);
             }
         }
-        g.box(0,-.001f,0,.51f,.004f,.57f,CLOTH|LOCKED);
-        for(int j=0;j<3;j++)for(int side=-1;side<=1;side+=2){
-            at(g,.088f*side,.001f,-.166f+.152f*j,-side*33);
-            g.box(0,0,0,.229f,.004f,.036f,IVORY);g.pop();
+        g.move(0,p.h,0);
+        float len=tilt(g,p.d,p.delta);
+        g.box(0,-.012f,0,w,.024f,len,WALNUT);
+        for(int i=-2;i<=2;i++)g.box(i*w/5,.0005f,0,w/5-.006f,.001f,len-.01f,i%2==0?OAK:BIRCH);
+        for(int side=-1;side<=1;side+=2){
+            g.box(side*(w*.5f-.025f),.001f,0,.028f,.002f,len,BRASS);
+            g.box(side*(w*.5f-.025f),.0025f,0,.014f,.002f,len-.03f,powered?LIT:LOCKED);
         }
+        g.box(0,.001f,0,w*.50f,.002f,len*.82f,CLOTH|(powered?ENAMEL:LOCKED));
+        chevrons(g,.003f,IVORY);
+        g.pop();
     }
 
-    // A narrow strip of an annulus. Unlike a cylinder it leaves the space
-    // between the individual springs, and the floor under a marker, visible.
+    // A narrow strip of the luminous band around a held round object.
     private static void strip(Geo g,int index,int count,float r,float y,float r2,float y2,int color){
         float a=index*PI2/count,b=(index+1)*PI2/count;
         float x=sin(a),z=cos(a),u=sin(b),v=cos(b);
@@ -377,84 +385,92 @@ final class Props {
         g.tri(x*r,y,z*r,u*r2,y2,v*r2,u*r,y,v*r,color);
     }
 
-    // Matching double chevrons on the mat and its landing mark point up the route (-Z).
+    // Mark the uphill direction (-Z) on both the tread and the empty dock.
     private static void chevrons(Geo g,float y,int color){
         for(int i=0;i<2;i++)for(int side=-1;side<=1;side+=2){
-            float x=side*.108f,z=i*.085f-.10f;
-            g.tri(0,y,z,x,y,z+.066f,x,y,z+.102f,color);
-            g.tri(0,y,z,x,y,z+.102f,0,y,z+.036f,color);
+            float x=side*.14f,z=i*.114f-.12f;
+            g.tri(0,y,z,x,y,z+.080f,x,y,z+.128f,color);
+            g.tri(0,y,z,x,y,z+.128f,0,y,z+.048f,color);
         }
     }
 
-    private static void launchSite(Geo g,Piece p){
+    private static void wedgeDock(Geo g,Piece p){
         at(g,p.tx,0,p.tz,0);
-        // Above the pile of the patterned rugs, below the rim of the keypads.
-        for(int i=0;i<48;i++){
-            strip(g,i,48,.335f,.016f,.382f,.016f,ENAMEL);
-            if(i%3!=2)strip(g,i,48,.344f,.017f,.374f,.017f,GLOW|0xffbb49);
+        // Inlaid strips clear the patterned rugs. The solid bar is the high end.
+        int amber=GLOW|0xffbb49;
+        for(int side=-1;side<=1;side+=2){
+            float x=side*(WEDGE_W*.5f-.018f);
+            g.box(x,.015f,0,.036f,.003f,WEDGE_D,ENAMEL);
+            for(int i=0;i<8;i++)
+                g.box(x,.017f,((i+.5f)/8-.5f)*WEDGE_D,.021f,.002f,WEDGE_D*.09f,amber);
+            g.box(0,.015f,side*(WEDGE_D*.5f-.018f),WEDGE_W-.072f,.003f,.036f,ENAMEL);
+            g.box(0,.017f,side*(WEDGE_D*.5f-.018f),WEDGE_W-.040f,.002f,.022f,side<0?amber:BRASS);
         }
-        g.detail(24);
-        g.cyl(0,.009f,0,.187f,.018f,BRASS);
-        g.cyl(0,.018f,0,.171f,.004f,ENAMEL);
-        chevrons(g,.021f,GLOW|0xffcb54);
+        g.box(0,.015f,0,.347f,.003f,.31f,ENAMEL);
+        chevrons(g,.018f,amber);
         g.pop();
     }
 
-    private static void trampoline(Geo g,Piece p){
+    private static void wedge(Geo g,Piece p,boolean held){
         at(g,p.x,0,p.z,0);
-        // The collision footprint is 62 cm across. The mat sits at 11.5 cm.
-        g.detail(32);
-        g.cyl(0,.104f,0,.204f,.012f,INK);
-        g.cyl(0,.112f,0,.194f,.006f,CLOTH|0x12485a);
-        chevrons(g,.116f,GLOW|0xffcd50);
-        for(int i=0;i<32;i++){
-            strip(g,i,32,.166f,.1156f,.171f,.1156f,IVORY);
-            strip(g,i,32,.268f,.076f,.308f,.076f,IRON);
-            strip(g,i,32,.308f,.076f,.310f,.099f,CLOTH|0x0b777a);
-            strip(g,i,32,.310f,.099f,.302f,.115f,CLOTH|0x28b2af);
-            strip(g,i,32,.302f,.115f,.270f,.115f,i%4==0?GOLD:CLOTH|0x25a29f);
-            strip(g,i,32,.270f,.115f,.268f,.076f,IRON);
-            strip(g,i,32,.309f,.081f,.310f,.091f,p.placed?LIT:BRASS);
+        float w=WEDGE_W,d=WEDGE_D,h=WEDGE_H;
+        wedgeSides(g,w,d,h,ENAMEL);
+        int trim=p.placed||held?LIT:GOLD;
+        // Painted side cheeks, with recessed handholds and brass end plates.
+        g.detail(8);
+        for(int side=-1;side<=1;side+=2){
+            float x=side*(w*.5f+.001f),z=side*d*.40f;
+            g.tri(x,.025f,z,x,.025f,-z,x,h*.82f,-d*.40f,0x259e9c);
+            g.box(x,.112f,-d*.255f,.007f,.062f,.252f,BRASS);
+            g.box(x+side*.004f,.112f,-d*.255f,.008f,.042f,.226f,INK);
+            for(int j=-1;j<=1;j+=2)
+                g.rod(x,.112f,-d*.255f+j*.142f,x+.007f*side,.112f,-d*.255f+j*.142f,.010f,trim);
+            g.box(x*.82f,h*.48f,-d*.5f,.043f,h*.87f,.005f,BRASS);
         }
-        // Six splayed steel legs and rubber shoes. The pair of small rear
-        // wheels retracts clear of the floor once the trampoline is secured.
-        g.detail(6);
-        for(int i=0;i<6;i++){
-            at(g,0,0,0,60*i);
-            g.rod(0,.018f,.291f,0,.081f,.282f,.012f,STEEL);
-            g.cyl(0,.014f,.291f,.018f,.028f,INK);
-            g.pop();
+        float len=tilt(g,d,h);
+        g.box(0,-.006f,0,w,.012f,len,WALNUT);
+        for(int i=0;i<12;i++){
+            float z=((i+.5f)/12-.5f)*len;
+            g.box(0,.0005f,z,w-.046f,.001f,len/12-.004f,i%2==0?OAK:BIRCH);
         }
         for(int side=-1;side<=1;side+=2){
-            float h=p.placed?.053f:.033f;
-            at(g,side*.142f,0,.229f,0);
-            g.box(0,(.08f+h)*.5f,0,.012f,.08f-h,.023f,STEEL);
-            g.detail(10);
-            g.rod(-.016f,h,0,.016f,h,0,.033f,INK);
-            g.rod(-.018f,h,0,.018f,h,0,.022f,GOLD);
-            g.rod(-.020f,h,0,.020f,h,0,.009f,IRON);
-            g.pop();
+            float x=side*(w*.5f-.027f);
+            g.box(x,.001f,0,.039f,.002f,len,ENAMEL);
+            g.box(x,.0025f,0,.018f,.002f,len-.018f,trim);
         }
-        // Flat steel ribbons wound around the radial axis of each spring.
-        for(int i=0;i<16;i++){
-            at(g,0,0,0,i*22.5f);
-            for(int j=0;j<12;j++){
-                float a=j*PI*.5f,b=(j+1)*PI*.5f;
-                float x=.008f*cos(a),y=.102f+.008f*sin(a),z=.196f+j*.0062f;
-                float u=.008f*cos(b),v=.102f+.008f*sin(b),w=z+.0062f;
-                g.tri(x,y,z,x,y,z+.005f,u,v,w+.005f,STEEL);
-                g.tri(x,y,z,u,v,w+.005f,u,v,w,STEEL);
-            }
+        g.box(0,.0015f,0,w*.52f,.0015f,len-.042f,CLOTH|0x12485a);
+        for(int i=-1;i<=1;i++){
+            at(g,0,0,len*i*.29f,0);
+            chevrons(g,.003f,p.placed?LIT:GLOW|0xffcd50);
             g.pop();
         }
         g.pop();
+    }
+
+    private static void wedgeClips(Geo g,Quest s,Piece p,float fx,float fz){
+        // Use the edge facing the player. Endpoints move up the slope on side grabs.
+        boolean end=Math.abs(fz)*WEDGE_W>Math.abs(fx)*WEDGE_D;
+        float sign=(end?fz:fx)>0?1:-1;
+        g.detail(6);
+        for(int side=-1;side<=1;side+=2){
+            float x=end?-sign*side*WEDGE_W*.35f:-sign*(WEDGE_W*.5f-.027f);
+            float z=end?-sign*(WEDGE_D*.5f-.068f):sign*side*WEDGE_D*.20f;
+            float y=WEDGE_H*(.5f-z/WEDGE_D)+.007f;
+            g.rod(s.x+.111f*fx-.082f*side*fz,s.y-.044f,s.z+.111f*fz+.082f*side*fx,
+                  p.x+x,y,p.z+z,.0026f,LIT);
+            g.cyl(p.x+x,y,p.z+z,.013f,.014f,GOLD);
+        }
     }
 
     /** The two clips follow the actual body, including lag against a wall on a turn. */
     private static void harness(Geo g,Quest s,Piece p){
         float dx=p.x-s.x,dz=p.z-s.z;
         float distance=(float)Math.sqrt(dx*dx+dz*dz);
-        float y=(p.kind==PAD?.092f:p.y)-s.y;
+        if(p.kind==PAD){
+            if(distance>.0001f)wedgeClips(g,s,p,dx/distance,dz/distance);
+            return;
+        }
+        float y=p.y-s.y;
         at(g,s.x,s.y,s.z,-atan2(dx,-dz)*radiansToDegrees);
         g.detail(6);
         for(int side=-1;side<=1;side+=2){

@@ -5,10 +5,11 @@ import static io.github.eljah.hamsphere.House.*;
 
 /** Fixed-step translational rigid bodies. All support heights are shared with the models. */
 final class Physics {
-    static final float G=9.81f, DECK=.115f;
-    static final int TRAMPOLINE=-2;
+    static final float G=9.81f;
     private Physics(){}
     static void carriage(Area a,float dt){
+        if(a.board!=null&&a.powered())
+            a.board.delta=min(a.summit.h-a.board.h,a.board.delta+.38f*dt);
         if(a.wagon==null)return;
         Surface w=a.wagon;
         w.oldZ=w.z;w.oldH=w.h;
@@ -22,15 +23,17 @@ final class Physics {
         if(grounded&&p.support>=0){
             Surface s=a.surfaces.get(p.support);
             p.z+=s.z-s.oldZ;p.y+=s.h-s.oldH;
-            if(s.delta>0){
+            if(s.delta>0&&!braking){
                 float k=s.delta/s.d;
-                p.vz+=G*(5f/7)*k/(1+k*k)*dt;
+                // Contact with the shell gives traction while climbing, then gravity takes over.
+                float slip=player&&p.vz<0&&((Quest)p).pushing()?.30f:1;
+                p.vz+=G*(5f/7)*k/(1+k*k)*dt*slip;
             }
         }
         if(grounded){
             float f=max(0,1-(braking?16:p.drag)*dt);
             p.vx*=f;p.vz*=f;
-            if((p.support<0||a.surfaces.get(p.support).delta==0)&&abs(p.vx)+abs(p.vz)<.019f)p.vx=p.vz=0;
+            if((braking||p.support<0||a.surfaces.get(p.support).delta==0)&&abs(p.vx)+abs(p.vz)<.019f)p.vx=p.vz=0;
         }
         float oldY=p.y-p.r;
         p.x+=p.vx*dt;p.z+=p.vz*dt;
@@ -39,10 +42,10 @@ final class Physics {
         int support=-1;
         for(int i=0;i<a.surfaces.size();i++){
             Surface s=a.surfaces.get(i);
-            if(!s.on(p.x,p.z,p.r))continue;
+            if(!a.active(s)||!s.on(p.x,p.z,extentZ(p)))continue;
             float top=s.top(p.z);
             if(oldY+.032f<top) {
-                if(s.type!=WAGON)solid(p,s.x,s.z,s.w,s.d);
+                if(wall(p,a,s,oldY))solid(p,s.x,s.z,s.w,s.d);
             }else if(s.on(p.x,p.z,p.r*.23f)&&top>floor){
                 support=i;floor=top;
             }
@@ -52,17 +55,6 @@ final class Physics {
             if(oldY+.032f<top)solid(p,b[0],b[1],b[2],b[3]);
             else if(top>floor&&abs(p.x-b[0])<b[2]*.5f+p.r*.23f&&abs(p.z-b[1])<b[3]*.5f+p.r*.23f){
                 floor=top;support=-1;
-            }
-        }
-        if(a.pad!=null&&p!=a.pad){
-            float d=dist(p.x,p.z,a.pad.x,a.pad.z);
-            if(a.pad.placed){
-                float deck=DECK*min(1,(.36f-d)/.11f);
-                if(deck>floor){floor=deck;support=TRAMPOLINE;}
-            }else if(oldY+.001f>=DECK&&floor<DECK&&d<a.pad.r+.23f*p.r){
-                // Landing from above on the loose frame is possible, but
-                // its wheels are still extended and the spring is locked.
-                floor=DECK;support=-1;
             }
         }
         p.ground=false;p.support=-1;
@@ -75,28 +67,43 @@ final class Physics {
                 p.vy=0;p.ground=true;p.support=support;
             }
         }
-        if(!player&&grounded){
+        if(!player&&grounded&&!wedge(p)){
             float speed=(float)sqrt(p.vx*p.vx+p.vz*p.vz);
             if(speed>.03f){p.axis=(float)atan2(p.vx,-p.vz);p.roll-=speed*dt/p.r;}
         }
     }
+    private static boolean wedge(Body p){return p instanceof Piece&&((Piece)p).kind==PAD;}
+    static float extentZ(Body p){return wedge(p)?WEDGE_D*.5f:p.r;}
+    // Do not block the ball's leading rim against a landing while its centre
+    // is still on the adjoining slope. Side faces remain solid.
+    static boolean wall(Body p,Area a,Surface s,float base){
+        if(s.type==WAGON||!a.active(s)||base+.032f>=s.top(p.z))return false;
+        float edge=s.z+s.d*.5f;
+        if(p.z>=edge-.035f&&p.z<=edge+p.r+.002f)
+            for(Surface ramp:a.surfaces)
+                if(ramp.delta>0&&a.active(ramp)&&abs(ramp.z-ramp.d*.5f-edge)<.002f&&
+                   abs(ramp.h+ramp.delta-s.h)<.002f&&ramp.on(p.x,p.z,.035f)&&base+.033f>=ramp.top(p.z))
+                    return false;
+        return true;
+    }
     static void solid(Body p,float cx,float cz,float w,float d){
         float dx=p.x-cx,dz=p.z-cz;
-        float px=w*.5f+p.r-abs(dx),pz=d*.5f+p.r-abs(dz);
+        float px=w*.5f+p.r-abs(dx),pz=d*.5f+extentZ(p)-abs(dz);
         if(px<=0||pz<=0)return;
-        boolean rising=p.vy>0&&p instanceof Quest;
-        if(px<pz){p.x+=dx<0?-px:px;if(!rising&&p.vx*dx<0)p.vx*=-p.bounce;}
-        else{p.z+=dz<0?-pz:pz;if(!rising&&p.vz*dz<0)p.vz*=-p.bounce;}
+        if(px<pz){p.x+=dx<0?-px:px;if(p.vx*dx<0)p.vx*=-p.bounce;}
+        else{p.z+=dz<0?-pz:pz;if(p.vz*dz<0)p.vz*=-p.bounce;}
     }
     /** Equal and opposite impulses, with the socket acting as a fixed support after engagement. */
     static void contact(Body a,Piece b){
         float dy=b.y-a.y,dx=b.x-a.x,dz=b.z-a.z,sum=a.r+b.r;
-        // A loose trampoline is a low solid cylinder. A mounted one becomes a walkable deck.
+        // Loose wedges slide as rectangular crates. Docked wedges are sloping surfaces.
         Piece pad=b.kind==PAD?b:a instanceof Piece&&((Piece)a).kind==PAD?(Piece)a:null;
         if(pad!=null){
             Body other=pad==b?a:b;
-            if(pad.placed||other.y-other.r>=DECK-.001f)return;
-            dy=0;
+            if(pad.placed||other.y-other.r>=WEDGE_H)return;
+            sum=other.r;dy=0;
+            dx=signum(dx)*max(0,abs(dx)-WEDGE_W*.5f);
+            dz=signum(dz)*max(0,abs(dz)-WEDGE_D*.5f);
         }
         if(abs(dy)>=sum||abs(dx)>=sum||abs(dz)>=sum)return;
         float d2=dx*dx+dz*dz,projected=sum*sum-dy*dy;
@@ -121,7 +128,7 @@ final class Physics {
         b.vx-=nz*friction*ib;b.vz+=nx*friction*ib;
     }
     static void bounds(Body b,boolean hall){
-        float limitX=(hall?2.54f:3.16f)-b.r,limitZ=(hall?9.94f:3.66f)-b.r;
+        float limitX=(hall?2.54f:3.16f)-b.r,limitZ=(hall?9.94f:3.66f)-extentZ(b);
         if(abs(b.x)>limitX){
             if(b.x*b.vx>0)b.vx*=-max(.22f,b.bounce);
             b.x=b.x<0?-limitX:limitX;

@@ -65,7 +65,7 @@ final class HallMirror implements Disposable {
         return out.width>0&&out.height>0;
     }
 
-    void pose(Quest s,float[] head,float[] left,float[] right,Windmill wind){
+    void pose(Quest s,float[] head,float[] left,float[] right,PawDrive wind){
         webXR=head!=null&&Gdx.app.getType()==com.badlogic.gdx.Application.ApplicationType.WebGL;
         hamster.pose(s,head,left,right,wind);
     }

@@ -32,8 +32,8 @@
    const b=pad?.buttons[i];
    return b&&(b.pressed||b.value>.55);
  };
- // Trigger and face buttons are edge-driven. Grip and stick click are independent holds.
- const L=1,R=2,GRAB=4,BOOK=8,RESET=16,ROLL=32,EXIT=64,BRAKE=128;
+ // Face buttons are edge-driven. Grip and stick click are independent holds.
+ const GRAB=4,BOOK=8,RESET=16,ROLL=32,EXIT=64,BRAKE=128;
  function controllers(run,frame,focused){
    let buttons=0,steer=0;
    game.left[7]=game.right[7]=0;
@@ -51,10 +51,9 @@
      if(down(pad,3))buttons|=BRAKE;
      if(!hand){run.previous.delete(source);continue;}
      let mask=0;
-     if(down(pad,0))mask|=right?R:L;
      if(down(pad,4))mask|=right?BOOK:ROLL;
      if(down(pad,5))mask|=right?RESET:EXIT;
-     // Ignore the trigger used to select the entry button, also on reconnect.
+     // Ignore buttons already held on entry or reconnect.
      if(run.previous.has(source))buttons|=mask&~run.previous.get(source);
      run.previous.set(source,mask);
      if(right){

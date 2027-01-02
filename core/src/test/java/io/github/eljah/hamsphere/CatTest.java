@@ -31,7 +31,7 @@ public class CatTest {
     }
     @Test public void aNewChaseRequiresBothTimeAndClearance(){
         Quest s=setup(6,.21f,0,0,0);
-        ticks(s,60);s.paw(0);ticks(s,80);
+        ticks(s,60);s.push(0,.76f,true);ticks(s,80);
         assertTrue(s.danger.grace>0);assertEquals(0,s.alert,0);
         assertFalse(s.danger.inRecoil());
         s.at(s.petX+.21f,0,s.petZ);ticks(s,420);
@@ -64,7 +64,7 @@ public class CatTest {
         assertEquals(1,s.misses);assertEquals(26,s.room);assertTrue(s.free);
         assertTrue(s.distance(-1.25f,3.58f)<.205f);
         assertFalse(s.won);
-        s.yaw=(float)Math.PI;s.paw(1);ticks(s,5);
+        s.yaw=(float)Math.PI;s.push(1,.76f,true);ticks(s,5);
         assertTrue(s.won);
     }
 }

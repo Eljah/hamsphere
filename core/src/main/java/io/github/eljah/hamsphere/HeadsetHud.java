@@ -145,14 +145,11 @@ public final class HeadsetHud implements Disposable {
         return buffer;
     }
 
-    private void progress(float x,String label,float fraction,float grip) {
-        icon(ring,x,-321,65,DIM);
-        for(int i=0;i<32*fraction;i++){
-            float a=i*.19635f;
-            icon(disk,x+27*(float)Math.sin(a),-321+27*(float)Math.cos(a),7,fraction>=1?MINT:GOLD);
-        }
-        if(grip>.15f)icon(paw,x,-321,28,GOLD);
-        else text(label,x,-321,22,29,MILK);
+    private void pawTrack(float x,float depth,float grip) {
+        card(x,-319,46,91,DIM,.8f);
+        float y=-297-depth*44;
+        icon(disk,x,y,38,grip>.15f?MINT:GOLD);
+        icon(paw,x,y,25,INK);
     }
 
     private void lock(float x,float y) {
@@ -164,8 +161,8 @@ public final class HeadsetHud implements Disposable {
     private void panel(Quest s) {
         cached=-1;
         card(0,-319,682,114,INK,.83f);
-        progress(-292,"Л",s.wheelL,s.gripL);
-        progress(292,"П",s.wheelR,s.gripR);
+        pawTrack(-292,s.wheelL,s.gripL);
+        pawTrack(292,s.wheelR,s.gripR);
         buffer.setLength(0);
         buffer.append(Quest.WINGS[s.room/7]).append("   ·   ").append(Quest.ROOMS[s.room]);
         boolean done=s.status(s.room)==2;
@@ -173,9 +170,9 @@ public final class HeadsetHud implements Disposable {
         text(buffer,0,-288,24,493,done?MINT:GOLD);
         text(stats(s),0,-320,23,487,s.alert>.6f?DANGER:MILK);
         String line=s.holding?s.nearby:s.messageTime>0?s.message:s.nearby;
-        if(missingHands&&!s.holding&&s.messageTime<=0)line="Для прыжка держи оба контроллера перед собой";
-        if(line==null||line.isEmpty())line=s.strokes<5?"Курки по очереди    ·    A   Журнал":
-            "A   Журнал    ·    По кругу обеими руками для прыжка";
+        if(missingHands&&!s.holding&&s.messageTime<=0)line="Держи контроллеры перед собой ниже груди";
+        if(line==null||line.isEmpty())line=s.strokes<5?"Толкай дно шара вниз и к себе":
+            "A   Журнал    ·    Нажми на стик для торможения";
         text(line,0,-351,22,501,s.holding?MINT:LIGHT);
     }
 
@@ -218,8 +215,8 @@ public final class HeadsetHud implements Disposable {
         paragraph(things,254,-131,22,446,72,MINT);
         text("Жёлтая лапка отмечает твоё место",-242,-147,20,448,GOLD);
         text("Зажми боковую кнопку средним пальцем, чтобы удержать груз на повороте",0,-193,22,951,MINT);
-        text("Прыжок   ·   Одновременно опиши каждой рукой полный круг за 3 секунды",0,-228,22,951,MILK);
-        text("Бег   ·   Курки по очереди     Поворот   ·   Правый стик     Тормоз   ·   Нажми на стик",0,-263,22,951,LIGHT);
+        text("Толкай дно шара вниз и к себе. Подними руки и повтори.",0,-228,22,951,MILK);
+        text("Подставь пандус к выступу и закатись. Поворот   ·   Правый стик    Тормоз   ·   Нажми на стик",0,-263,22,951,LIGHT);
         String controls=s.rolling?"A   Закрыть   ·   B   Ко входу   ·   X   Выключить вращение":
             "A   Закрыть   ·   B   Ко входу   ·   X   Включить вращение";
         text(webSession?controls+"   ·   Y   Выйти из VR":controls,0,-295,24,941,GOLD);
